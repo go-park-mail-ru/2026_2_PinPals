@@ -65,8 +65,12 @@ services:
     container_name: auth_service
     restart: unless-stopped
 
-    ports:
-      - "8001:8000"
+    expose:
+      - "9000"
+
+    environment:
+      GRPC_PORT: "9000"
+      APP_BASE_URL: ${APP_BASE_URL}
 
     env_file:
       - .env
@@ -91,8 +95,12 @@ services:
     container_name: pin_service
     restart: unless-stopped
 
-    ports:
-      - "8002:8000"
+    expose:
+      - "9000"
+
+    environment:
+      GRPC_PORT: "9000"
+      APP_BASE_URL: ${APP_BASE_URL}
 
     env_file:
       - .env
@@ -121,8 +129,12 @@ services:
     container_name: chat_service
     restart: unless-stopped
 
-    ports:
-      - "8004:8000"
+    expose:
+      - "9000"
+
+    environment:
+      GRPC_PORT: "9000"
+      APP_BASE_URL: ${APP_BASE_URL}
 
     env_file:
       - .env
@@ -201,6 +213,41 @@ services:
       - "127.0.0.1:3001:3000"
     depends_on:
       - prometheus
+    networks:
+      - app-network
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE: gateway
+
+    container_name: gateway
+    restart: unless-stopped
+
+    ports:
+      - "8000:8000"
+
+    env_file:
+      - .env
+
+    environment:
+      APP_PORT: "8000"
+      APP_BASE_URL: ${APP_BASE_URL}
+
+      AUTH_GRPC_ADDR: auth_service:9000
+      PIN_GRPC_ADDR: pin_service:9000
+      USER_GRPC_ADDR: user_service:9000
+
+    depends_on:
+      auth_service:
+        condition: service_started
+      pin_service:
+        condition: service_started
+      user_service:
+        condition: service_started
+
     networks:
       - app-network
 
