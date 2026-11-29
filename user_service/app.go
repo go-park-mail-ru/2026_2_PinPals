@@ -15,6 +15,7 @@ import (
 	httphandler "2026_2_PinPals/user_service/delivery/http"
 	"2026_2_PinPals/user_service/repository"
 	"2026_2_PinPals/user_service/usecase"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -46,4 +47,6 @@ func RegisterRoutes(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool,
 
 }
 
-func Run(ctx context.Context) error { return server.Run(ctx, RegisterRoutes) }
+func Run(ctx context.Context) error {
+	return server.RunGRPC(ctx, RegisterRoutes)
+}

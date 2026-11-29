@@ -35,5 +35,5 @@ func RegisterRoutes(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool,
 }
 
 func Run(ctx context.Context) error {
-	return server.Run(ctx, RegisterRoutes)
+	return server.RunGRPC(ctx, RegisterRoutes)
 }
