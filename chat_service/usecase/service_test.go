@@ -11,6 +11,7 @@ import (
 type repositoryStub struct {
 	createMessageBody string
 	createMessageErr  error
+	deleteMessageCall int
 }
 
 func (r *repositoryStub) CreateChat(context.Context, int, int) (domain.Chat, error) {
@@ -26,6 +27,10 @@ func (r *repositoryStub) ListMessages(context.Context, int, int, int, int) ([]do
 func (r *repositoryStub) CreateMessage(_ context.Context, _, _ int, body string, _ *int) (domain.MessageView, error) {
 	r.createMessageBody = body
 	return domain.MessageView{Message: domain.Message{Body: body}}, r.createMessageErr
+}
+func (r *repositoryStub) DeleteMessage(context.Context, int, int, int) error {
+	r.deleteMessageCall++
+	return nil
 }
 
 func TestCreateMessageTrimsBody(t *testing.T) {
@@ -88,5 +93,22 @@ func TestListMessagesAcceptsMaximumDomainPageSize(t *testing.T) {
 	service := NewService(&repositoryStub{})
 	if _, err := service.ListMessages(context.Background(), 1, 1, domain.MaxMessagesPerPage, 0); err != nil {
 		t.Fatalf("ListMessages() rejected maximum page size: %v", err)
+	}
+}
+
+func TestDeleteMessageRejectsInvalidIDs(t *testing.T) {
+	repo := &repositoryStub{}
+	service := NewService(repo)
+
+	for _, ids := range [][3]int{{0, 1, 1}, {1, 0, 1}, {1, 1, 0}} {
+		if err := service.DeleteMessage(context.Background(), ids[0], ids[1], ids[2]); err != domain.ErrValidation {
+			t.Fatalf("DeleteMessage(%v) error = %v, want %v", ids, err, domain.ErrValidation)
+		}
+	}
+	if repo.deleteMessageCall != 0 {
+		t.Fatalf("repository was called %d times for invalid IDs", repo.deleteMessageCall)
+	}
+	if err := service.DeleteMessage(context.Background(), 1, 2, 3); err != nil || repo.deleteMessageCall != 1 {
+		t.Fatalf("DeleteMessage() err = %v, calls = %d, want nil and 1", err, repo.deleteMessageCall)
 	}
 }

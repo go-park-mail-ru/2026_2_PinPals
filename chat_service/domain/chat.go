@@ -34,6 +34,7 @@ type Message struct {
 	Body      string    `json:"body"`
 	RelatedTo *int      `json:"related_to,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 }
 
 // MessageView is a read model enriched with the author's current public

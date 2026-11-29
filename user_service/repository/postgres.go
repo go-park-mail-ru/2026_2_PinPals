@@ -67,13 +67,17 @@ const queryDeleteSubscription = `
 const querySearchUsers = `
 	SELECT user_id, name, user_tag, birth_date, description, avatar_url, created_at
 	FROM "user"
-	WHERE user_tag_tsv @@ websearch_to_tsquery('simple', $1)
+	WHERE (user_tag ILIKE '%' || $1::text || '%' ESCAPE '\'
+	       OR name ILIKE '%' || $1::text || '%' ESCAPE '\')
 	  AND deleted_at IS NULL
 	ORDER BY
-		ts_rank(user_tag_tsv, websearch_to_tsquery('simple', $1)) DESC,
+		(user_tag ILIKE $1::text || '%' ESCAPE '\'
+		 OR name ILIKE $1::text || '%' ESCAPE '\') DESC,
 		user_id DESC
 	LIMIT $2 OFFSET $3
 `
+
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 func (r *Repository) GetProfile(ctx context.Context, userID int) (*domain.User, error) {
 	user := &domain.User{}
@@ -275,7 +279,7 @@ func (r *Repository) SearchUsers(
 		return nil, domain.ErrValidation
 	}
 
-	rows, err := r.pool.Query(ctx, querySearchUsers, query, limit, offset)
+	rows, err := r.pool.Query(ctx, querySearchUsers, likeEscaper.Replace(query), limit, offset)
 	if err != nil {
 		return nil, err
 	}
