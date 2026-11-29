@@ -24,10 +24,10 @@ func NewSearchHandler(service SearchService, baseURL string) *SearchHandler {
 }
 
 // SearchUsers godoc
-// @Summary Найти пользователей по тегу
+// @Summary Найти пользователей по тегу или имени
 // @Tags Search
 // @Produce json
-// @Param q query string true "Поисковый запрос (тег пользователя), до 100 символов"
+// @Param q query string true "Поисковый запрос (часть тега или имени, без учёта регистра), до 100 символов"
 // @Param limit query int false "Количество результатов (1–100, по умолчанию 20)"
 // @Param offset query int false "Смещение от начала выдачи (по умолчанию 0)"
 // @Success 200 {object} SearchUsersResponse

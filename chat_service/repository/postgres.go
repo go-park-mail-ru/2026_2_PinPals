@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"2026_2_PinPals/chat_service/domain"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -56,17 +57,20 @@ const queryListChats = `
 		(lm.message_id IS NOT NULL),
 		COALESCE(lm.message_id, 0), COALESCE(lm.author_id, 0),
 		COALESCE(lm.author_name, ''), COALESCE(lm.author_tag, ''),
-		COALESCE(lm.body, ''), COALESCE(lm.created_at, c.updated_at)
+				COALESCE(lm.body, ''), COALESCE(lm.created_at, c.updated_at),
+		lm.deleted_at
 	FROM chat AS c
 	JOIN "user" AS peer
 	  ON peer.user_id = CASE WHEN c.user_a_id = $1 THEN c.user_b_id ELSE c.user_a_id END
 	 AND peer.deleted_at IS NULL
 	LEFT JOIN LATERAL (
 		SELECT m.message_id, m.author_id, u.name AS author_name,
-		       u.user_tag AS author_tag, m.body, m.created_at
+		       u.user_tag AS author_tag,
+		       CASE WHEN m.deleted THEN '' ELSE m.body END AS body,
+		       m.created_at, m.deleted_at
 		FROM chat_message AS m
 		JOIN "user" AS u ON u.user_id = m.author_id
-		WHERE m.chat_id = c.chat_id AND m.deleted = false
+		WHERE m.chat_id = c.chat_id
 		ORDER BY m.message_id DESC
 		LIMIT 1
 	) AS lm ON true
@@ -87,12 +91,13 @@ const queryHasAccess = `
 const queryListMessages = `
 	SELECT
 		m.message_id, m.chat_id, m.author_id,
-		u.name, u.user_tag, m.body, m.related_to, m.created_at
+		u.name, u.user_tag,
+		CASE WHEN m.deleted THEN '' ELSE m.body END,
+		m.related_to, m.created_at, m.deleted_at
 	FROM chat_message AS m
 	JOIN chat AS c ON c.chat_id = m.chat_id AND c.deleted = false
 	JOIN "user" AS u ON u.user_id = m.author_id
 	WHERE m.chat_id = $1
-	  AND m.deleted = false
 	  AND ($2 = 0 OR m.message_id < $2)
 	ORDER BY m.message_id DESC
 	LIMIT $3
@@ -124,6 +129,21 @@ const queryCreateMessage = `
 		u.name, u.user_tag, m.body, m.related_to, m.created_at
 	FROM created_message AS m
 	JOIN "user" AS u ON u.user_id = m.author_id
+`
+
+const queryDeleteMessage = `
+	UPDATE chat_message AS m
+	SET deleted = true,
+	    deleted_at = now()
+	FROM chat AS c
+	WHERE m.message_id = $1
+	  AND m.chat_id = $2
+	  AND m.author_id = $3
+	  AND m.deleted = false
+	  AND c.chat_id = m.chat_id
+	  AND c.deleted = false
+	  AND (c.user_a_id = $3 OR c.user_b_id = $3)
+	RETURNING m.message_id
 `
 
 func (r *Repository) CreateChat(ctx context.Context, userAID, userBID int) (domain.Chat, error) {
@@ -159,7 +179,7 @@ func (r *Repository) ListChats(ctx context.Context, userID int) ([]domain.Chat, 
 			&chat.Participant.ID, &chat.Participant.Name, &chat.Participant.UserTag, &chat.Participant.AvatarURL,
 			&hasLastMessage,
 			&lastMessage.ID, &lastMessage.AuthorID, &lastMessage.AuthorName, &lastMessage.AuthorTag,
-			&lastMessage.Body, &lastMessage.CreatedAt,
+			&lastMessage.Body, &lastMessage.CreatedAt, &lastMessage.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -252,10 +272,31 @@ func scanMessage(row pgx.Row) (domain.MessageView, error) {
 	err := row.Scan(
 		&message.ID, &message.ChatID, &message.AuthorID,
 		&message.AuthorName, &message.AuthorTag, &message.Body, &relatedTo, &message.CreatedAt,
+		&message.DeletedAt,
 	)
 	if relatedTo.Valid {
 		id := int(relatedTo.Int32)
 		message.RelatedTo = &id
 	}
 	return message, err
+}
+
+func (r *Repository) DeleteMessage(ctx context.Context, chatID, messageID, userID int) error {
+	var deletedID int
+	err := r.pool.QueryRow(ctx, queryDeleteMessage, messageID, chatID, userID).Scan(&deletedID)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+
+	allowed, accessErr := r.HasAccess(ctx, userID, chatID)
+	if accessErr != nil {
+		return accessErr
+	}
+	if !allowed {
+		return domain.ErrChatNotFound
+	}
+	return domain.ErrMessageNotFound
 }
