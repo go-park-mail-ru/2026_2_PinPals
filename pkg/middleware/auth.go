@@ -146,27 +146,32 @@ func (tm *TokenManager) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// OptionalMiddleware разрешает анонимный доступ, но проверяет подпись и отзыв токена,
-// если клиент передал cookie или Bearer-токен.
+
 func (tm *TokenManager) OptionalMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		tokenString := TokenFromRequest(r)
-		if tokenString == "" {
-			next.ServeHTTP(w, r)
-			return
-		}
-		claims, err := tm.parse(tokenString)
-		if err != nil {
-			writeUnauthorized(w)
-			return
-		}
-		if tm.rejected(r.Context(), claims) {
-			writeUnauthorized(w)
-			return
-		}
-		ctx := context.WithValue(r.Context(), userIDKey, claims.UserID)
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        tokenString := TokenFromRequest(r)
+
+        // Пользователь не авторизован.
+        // Разрешаем публичный доступ.
+        if tokenString == "" {
+            next.ServeHTTP(w, r)
+            return
+        }
+
+        claims, err := tm.parse(tokenString)
+        if err != nil {
+            next.ServeHTTP(w, r)
+            return
+        }
+
+        if tm.rejected(r.Context(), claims) {
+            next.ServeHTTP(w, r)
+            return
+        }
+        ctx := context.WithValue(r.Context(), userIDKey, claims.UserID)
+
+        next.ServeHTTP(w, r.WithContext(ctx))
+    })
 }
 
 // Revoke отзывает JWT на сервере; сама очистка cookie не заменяет этот вызов.
