@@ -296,7 +296,7 @@ func TestRepositoryDeskDatabaseErrors(t *testing.T) {
 	t.Run("get pin with author database error", func(t *testing.T) {
 		repo, mock := newMockRepository(t)
 		mock.ExpectQuery(queryGetPinWithAuthorByID).WithArgs(11).WillReturnError(wantErr)
-		if _, err := repo.GetWithAuthor(ctx, 11); !errors.Is(err, wantErr) {
+		if _, err := repo.GetWithAuthor(ctx, 11, 0go run go.uber.org/mock/mockgen -source=user_service/usecase/service.go -destination=user_service/usecase/mocks/mock_user_repository.go -package=mocks); !errors.Is(err, wantErr) {
 			t.Fatalf("GetWithAuthor() error = %v", err)
 		}
 		assertMockExpectations(t, mock)

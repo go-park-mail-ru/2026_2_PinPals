@@ -103,14 +103,32 @@ const queryPinExists = `
 
 const queryGetPinWithAuthorByID = `
 	SELECT
-		p.pin_id, p.creator_id, p.image_url, p.name, p.description,
+		p.pin_id,
+		p.creator_id,
+		p.image_url,
+		p.name,
+		p.description,
 		p.created_at,
-		u.user_id, u.name, u.user_tag, u.avatar_url,
-		(SELECT COUNT(*) FROM subscription s WHERE s.subscribee_id = u.user_id) AS author_followers_count
+		u.user_id,
+		u.name,
+		u.user_tag,
+		u.avatar_url,
+		(
+			SELECT COUNT(*)
+			FROM subscription s
+			WHERE s.subscribee_id = u.user_id
+		) AS author_followers_count,
+		EXISTS (
+			SELECT 1
+			FROM subscription s
+			WHERE s.subscriber_id = $2
+			  AND s.subscribee_id = u.user_id
+		) AS author_is_subscribed
 	FROM pin AS p
 	LEFT JOIN "user" AS u
 		ON u.user_id = p.creator_id
 	   AND u.deleted_at IS NULL
+
 	WHERE p.pin_id = $1
 	  AND p.deleted_at IS NULL
 `
@@ -319,6 +337,7 @@ func (r *Repository) GetByID(
 func (r *Repository) GetWithAuthor(
 	ctx context.Context,
 	pinID int,
+	viewerID int,
 ) (domain.PinWithAuthor, error) {
 	var (
 		result               domain.PinWithAuthor
@@ -327,9 +346,15 @@ func (r *Repository) GetWithAuthor(
 		authorTag            *string
 		authorAvatar         *string
 		authorFollowersCount int64
+		authorIsSubscribed   bool
 	)
 
-	err := r.pool.QueryRow(ctx, queryGetPinWithAuthorByID, pinID).Scan(
+	err := r.pool.QueryRow(
+		ctx,
+		queryGetPinWithAuthorByID,
+		pinID,
+		viewerID,
+	).Scan(
 		&result.ID,
 		&result.CreatorID,
 		&result.ImageURL,
@@ -341,10 +366,13 @@ func (r *Repository) GetWithAuthor(
 		&authorTag,
 		&authorAvatar,
 		&authorFollowersCount,
+		&authorIsSubscribed,
 	)
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.PinWithAuthor{}, domain.ErrPinNotFound
 	}
+
 	if err != nil {
 		return domain.PinWithAuthor{}, err
 	}
@@ -356,6 +384,7 @@ func (r *Repository) GetWithAuthor(
 			UserTag:        *authorTag,
 			AvatarURL:      authorAvatar,
 			FollowersCount: authorFollowersCount,
+			IsSubscribed:   authorIsSubscribed,
 		}
 	}
 
