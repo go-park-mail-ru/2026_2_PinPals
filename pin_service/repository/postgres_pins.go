@@ -105,7 +105,8 @@ const queryGetPinWithAuthorByID = `
 	SELECT
 		p.pin_id, p.creator_id, p.image_url, p.name, p.description,
 		p.created_at,
-		u.user_id, u.name, u.user_tag, u.avatar_url
+		u.user_id, u.name, u.user_tag, u.avatar_url,
+		(SELECT COUNT(*) FROM subscription s WHERE s.subscribee_id = u.user_id) AS author_followers_count
 	FROM pin AS p
 	LEFT JOIN "user" AS u
 		ON u.user_id = p.creator_id
@@ -320,11 +321,12 @@ func (r *Repository) GetWithAuthor(
 	pinID int,
 ) (domain.PinWithAuthor, error) {
 	var (
-		result       domain.PinWithAuthor
-		authorID     *int
-		authorName   *string
-		authorTag    *string
-		authorAvatar *string
+		result               domain.PinWithAuthor
+		authorID             *int
+		authorName           *string
+		authorTag            *string
+		authorAvatar         *string
+		authorFollowersCount int64
 	)
 
 	err := r.pool.QueryRow(ctx, queryGetPinWithAuthorByID, pinID).Scan(
@@ -338,6 +340,7 @@ func (r *Repository) GetWithAuthor(
 		&authorName,
 		&authorTag,
 		&authorAvatar,
+		&authorFollowersCount,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.PinWithAuthor{}, domain.ErrPinNotFound
@@ -348,10 +351,11 @@ func (r *Repository) GetWithAuthor(
 
 	if authorID != nil && authorName != nil && authorTag != nil {
 		result.Author = domain.Author{
-			ID:        *authorID,
-			Name:      *authorName,
-			UserTag:   *authorTag,
-			AvatarURL: authorAvatar,
+			ID:             *authorID,
+			Name:           *authorName,
+			UserTag:        *authorTag,
+			AvatarURL:      authorAvatar,
+			FollowersCount: authorFollowersCount,
 		}
 	}
 

@@ -146,18 +146,33 @@ func (mr *MockDeskRepositoryMockRecorder) ListOwn(arg0, arg1 any) *gomock.Call {
 }
 
 // ListPublic mocks base method.
-func (m *MockDeskRepository) ListPublic(arg0 context.Context, arg1, arg2 int) ([]domain.Desk, error) {
+func (m *MockDeskRepository) ListPublic(arg0 context.Context, arg1, arg2, arg3 int) ([]domain.Desk, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListPublic", arg0, arg1, arg2)
+	ret := m.ctrl.Call(m, "ListPublic", arg0, arg1, arg2, arg3)
 	ret0, _ := ret[0].([]domain.Desk)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListPublic indicates an expected call of ListPublic.
-func (mr *MockDeskRepositoryMockRecorder) ListPublic(arg0, arg1, arg2 any) *gomock.Call {
+func (mr *MockDeskRepositoryMockRecorder) ListPublic(arg0, arg1, arg2, arg3 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPublic", reflect.TypeOf((*MockDeskRepository)(nil).ListPublic), arg0, arg1, arg2)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPublic", reflect.TypeOf((*MockDeskRepository)(nil).ListPublic), arg0, arg1, arg2, arg3)
+}
+
+// IsSubscribed mocks base method.
+func (m *MockDeskRepository) IsSubscribed(arg0 context.Context, arg1, arg2 int) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IsSubscribed", arg0, arg1, arg2)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IsSubscribed indicates an expected call of IsSubscribed.
+func (mr *MockDeskRepositoryMockRecorder) IsSubscribed(arg0, arg1, arg2 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsSubscribed", reflect.TypeOf((*MockDeskRepository)(nil).IsSubscribed), arg0, arg1, arg2)
 }
 
 // RemovePin mocks base method.

@@ -37,6 +37,7 @@ func RegisterRoutes(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool,
 	searchHandler := httphandler.NewSearchHandler(usecase.NewSearchService(repo), cfg.App.BaseURL)
 	access := middleware.Access(tokens)
 	mux.Handle("GET /api/v1/users/me", access(http.HandlerFunc(handler.GetMe)))
+	mux.HandleFunc("GET /api/v1/users/{userID}", handler.GetUser)
 	mux.Handle("PATCH /api/v1/users/me", middleware.CSRF(access(http.HandlerFunc(handler.UpdateMe))))
 	mux.Handle("DELETE /api/v1/users/me", middleware.CSRF(access(http.HandlerFunc(handler.DeleteMe))))
 	mux.Handle("GET /api/v1/users/search", access(http.HandlerFunc(searchHandler.SearchUsers)))

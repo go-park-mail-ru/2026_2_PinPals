@@ -208,9 +208,18 @@ func TestRepositoryDeskDatabaseErrors(t *testing.T) {
 
 	t.Run("public desk list query error", func(t *testing.T) {
 		repo, mock := newMockRepository(t)
-		mock.ExpectQuery(queryListPublicDesks).WithArgs(7, 5).WillReturnError(wantErr)
-		if _, err := repo.ListPublic(ctx, 7, 5); !errors.Is(err, wantErr) {
+		mock.ExpectQuery(queryListPublicDesks).WithArgs(7, 12, 5).WillReturnError(wantErr)
+		if _, err := repo.ListPublic(ctx, 7, 12, 5); !errors.Is(err, wantErr) {
 			t.Fatalf("ListPublic() error = %v", err)
+		}
+		assertMockExpectations(t, mock)
+	})
+
+	t.Run("subscription lookup query error", func(t *testing.T) {
+		repo, mock := newMockRepository(t)
+		mock.ExpectQuery(queryIsDeskOwnerSubscribed).WithArgs(11, 10).WillReturnError(wantErr)
+		if _, err := repo.IsSubscribed(ctx, 11, 10); !errors.Is(err, wantErr) {
+			t.Fatalf("IsSubscribed() error = %v", err)
 		}
 		assertMockExpectations(t, mock)
 	})

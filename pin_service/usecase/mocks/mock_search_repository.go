@@ -42,18 +42,18 @@ func (m *MockSearchRepository) EXPECT() *MockSearchRepositoryMockRecorder {
 }
 
 // SearchDesks mocks base method.
-func (m *MockSearchRepository) SearchDesks(ctx context.Context, query string, limit, offset int) ([]domain.Desk, error) {
+func (m *MockSearchRepository) SearchDesks(ctx context.Context, query string, limit, offset, visitorID int) ([]domain.Desk, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SearchDesks", ctx, query, limit, offset)
+	ret := m.ctrl.Call(m, "SearchDesks", ctx, query, limit, offset, visitorID)
 	ret0, _ := ret[0].([]domain.Desk)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // SearchDesks indicates an expected call of SearchDesks.
-func (mr *MockSearchRepositoryMockRecorder) SearchDesks(ctx, query, limit, offset any) *gomock.Call {
+func (mr *MockSearchRepositoryMockRecorder) SearchDesks(ctx, query, limit, offset, visitorID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchDesks", reflect.TypeOf((*MockSearchRepository)(nil).SearchDesks), ctx, query, limit, offset)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SearchDesks", reflect.TypeOf((*MockSearchRepository)(nil).SearchDesks), ctx, query, limit, offset, visitorID)
 }
 
 // SearchPins mocks base method.

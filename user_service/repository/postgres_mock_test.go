@@ -26,8 +26,20 @@ func newUserRepositoryMock(t *testing.T) (*Repository, pgxmock.PgxPoolIface) {
 func userRows() *pgxmock.Rows {
 	birth := time.Date(2000, 1, 2, 0, 0, 0, 0, time.UTC)
 	created := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
-	return pgxmock.NewRows([]string{"user_id", "name", "user_tag", "birth_date", "description", "avatar_url", "created_at"}).
-		AddRow(7, "Alex", "alex", birth, nil, nil, created)
+	return pgxmock.NewRows([]string{"user_id", "name", "user_tag", "birth_date", "description", "avatar_url", "created_at", "followers_count"}).
+		AddRow(7, "Alex", "alex", birth, nil, nil, created, int64(6))
+}
+
+func TestGetProfileIncludesFollowerCount(t *testing.T) {
+	repo, mock := newUserRepositoryMock(t)
+	mock.ExpectQuery(queryGetProfile).WithArgs(7).WillReturnRows(userRows())
+	got, err := repo.GetProfile(context.Background(), 7)
+	if err != nil || got.ID != 7 || got.FollowersCount != 6 {
+		t.Fatalf("GetProfile() = %+v, %v", got, err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestUpdateProfileRepository(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 
 type SearchService interface {
 	SearchPins(ctx context.Context, query string, limit, offset int) ([]domain.Pin, error)
-	SearchDesks(ctx context.Context, query string, limit, offset int) ([]domain.Desk, error)
+	SearchDesks(ctx context.Context, query string, limit, offset, visitorID int) ([]domain.Desk, error)
 }
 
 type SearchHandler struct {
@@ -49,7 +49,7 @@ func (h *SearchHandler) SearchPins(w http.ResponseWriter, r *http.Request) {
 }
 
 // SearchDesks godoc
-// @Summary Найти публичные доски по названию
+// @Summary Найти доступные доски по названию
 // @Tags Search
 // @Produce json
 // @Param q query string true "Поисковый запрос (название доски), до 100 символов"
@@ -64,7 +64,8 @@ func (h *SearchHandler) SearchDesks(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, err)
 		return
 	}
-	desks, err := h.service.SearchDesks(r.Context(), req.Query, req.Limit, req.Offset)
+	visitorID, _ := middleware.UserIDFromContext(r.Context())
+	desks, err := h.service.SearchDesks(r.Context(), req.Query, req.Limit, req.Offset, visitorID)
 	if err != nil {
 		h.writeError(w, r, err)
 		return

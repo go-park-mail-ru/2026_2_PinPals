@@ -22,6 +22,7 @@ type coverageDeskService struct {
 	withPins    domain.DeskWithPins
 	userID      int
 	ownerID     int
+	visitorID   int
 	deskID      int
 	pinID       int
 	limit       int
@@ -55,9 +56,9 @@ func (s *coverageDeskService) ListOwn(_ context.Context, userID int) ([]domain.D
 	return s.desks, s.err("list-own")
 }
 
-func (s *coverageDeskService) ListPublic(_ context.Context, ownerID, limit int) ([]domain.Desk, error) {
+func (s *coverageDeskService) ListPublic(_ context.Context, ownerID, visitorID, limit int) ([]domain.Desk, error) {
 	s.record("list-public")
-	s.ownerID, s.limit = ownerID, limit
+	s.ownerID, s.visitorID, s.limit = ownerID, visitorID, limit
 	return s.desks, s.err("list-public")
 }
 
@@ -199,9 +200,27 @@ func TestDeskHandlerListPublicBranches(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/users/9/desks", nil)
 	req.SetPathValue("userID", "9")
 	h.ListPublic(rec, req)
-	if rec.Code != http.StatusOK || svc.ownerID != 9 || svc.limit != 100 || !strings.Contains(rec.Body.String(), "Public") {
-		t.Fatalf("status=%d owner=%d limit=%d body=%s", rec.Code, svc.ownerID, svc.limit, rec.Body.String())
+	if rec.Code != http.StatusOK || svc.ownerID != 9 || svc.visitorID != 0 || svc.limit != 100 || !strings.Contains(rec.Body.String(), "Public") {
+		t.Fatalf("status=%d owner=%d visitor=%d limit=%d body=%s", rec.Code, svc.ownerID, svc.visitorID, svc.limit, rec.Body.String())
 	}
+
+	t.Run("authenticated visitor is passed separately", func(t *testing.T) {
+		svc := &coverageDeskService{}
+		h := NewDeskHandler(svc, "")
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/users/9/desks", nil)
+		req.SetPathValue("userID", "9")
+		manager := middleware.NewTokenManager([]byte("01234567890123456789012345678901"), 3600)
+		token, err := manager.Issue(11)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		middleware.OptionalAccess(manager)(http.HandlerFunc(h.ListPublic)).ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || svc.ownerID != 9 || svc.visitorID != 11 {
+			t.Fatalf("status=%d owner=%d visitor=%d", rec.Code, svc.ownerID, svc.visitorID)
+		}
+	})
 }
 
 func TestDeskHandlerCreateBadJSONAndMappedErrors(t *testing.T) {
