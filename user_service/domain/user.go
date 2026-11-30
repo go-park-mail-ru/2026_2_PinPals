@@ -7,6 +7,7 @@ type User struct {
 	Name           string
 	UserTag        string
 	FollowersCount int64
+	IsSubscribed   bool
 	BirthDate      time.Time
 	Description    *string
 	AvatarURL      *string

@@ -22,6 +22,7 @@ type Author struct {
 	UserTag        string
 	AvatarURL      *string
 	FollowersCount int64
+	IsSubscribed   bool
 }
 
 type PinWithAuthor struct {

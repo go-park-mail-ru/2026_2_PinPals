@@ -121,6 +121,7 @@ type PublicUserResponse struct {
 	AvatarURL      *string   `json:"avatar_url,omitempty"`
 	CreatedAt      time.Time `json:"created_at"`
 	FollowersCount int64     `json:"followers_count"`
+	IsSubscribed   bool      `json:"is_subscribed"`
 }
 
 func PublicUserResponseFromDomain(u domain.User, baseURL string) PublicUserResponse {
@@ -129,6 +130,7 @@ func PublicUserResponseFromDomain(u domain.User, baseURL string) PublicUserRespo
 		publicURL := images.PublicURL(baseURL, *avatarURL)
 		avatarURL = &publicURL
 	}
+
 	return PublicUserResponse{
 		ID:             u.ID,
 		Name:           u.Name,
@@ -137,6 +139,7 @@ func PublicUserResponseFromDomain(u domain.User, baseURL string) PublicUserRespo
 		AvatarURL:      avatarURL,
 		CreatedAt:      u.CreatedAt,
 		FollowersCount: u.FollowersCount,
+		IsSubscribed:   u.IsSubscribed,
 	}
 }
 

@@ -61,8 +61,9 @@ func TestGetMeReturnsCurrentUser(t *testing.T) {
 func TestGetPublicUserReturnsFollowerCountWithoutBirthDate(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	service := httpmocks.NewMockUserService(ctrl)
-	service.EXPECT().GetProfile(gomock.Any(), 42).Return(&domain.User{
+	service.EXPECT().GetPublicProfile(gomock.Any(), 42, 0).Return(&domain.User{
 		ID: 42, Name: "Author", UserTag: "author", FollowersCount: 0,
+		IsSubscribed: false,
 	}, nil)
 	h := NewHandler(service)
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/users/42", nil)

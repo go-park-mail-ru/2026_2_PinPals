@@ -111,6 +111,7 @@ type AuthorResponse struct {
 	UserTag        string  `json:"user_tag"`
 	AvatarURL      *string `json:"avatar_url,omitempty"`
 	FollowersCount int64   `json:"followers_count"`
+	IsSubscribed   bool    `json:"is_subscribed"`
 }
 
 type PinResponse struct {
@@ -146,6 +147,7 @@ func PinWithAuthorResponseFromDomain(p domain.PinWithAuthor, baseURL string) Pin
 		Name:           p.Author.Name,
 		UserTag:        p.Author.UserTag,
 		FollowersCount: p.Author.FollowersCount,
+		IsSubscribed:   p.Author.IsSubscribed,
 	}
 	if p.Author.AvatarURL != nil {
 		avatarURL := images.PublicURL(baseURL, *p.Author.AvatarURL)

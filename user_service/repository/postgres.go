@@ -80,6 +80,34 @@ const querySearchUsers = `
 	LIMIT $2 OFFSET $3
 `
 
+const queryGetPublicProfile = `
+	SELECT
+		u.user_id,
+		u.name,
+		u.user_tag,
+		u.birth_date,
+		u.description,
+		u.avatar_url,
+		u.created_at,
+
+		(
+			SELECT COUNT(*)
+			FROM subscription s
+			WHERE s.subscribee_id = u.user_id
+		) AS followers_count,
+
+		EXISTS (
+			SELECT 1
+			FROM subscription s
+			WHERE s.subscriber_id = $2
+			  AND s.subscribee_id = u.user_id
+		) AS is_subscribed
+
+	FROM "user" AS u
+	WHERE u.user_id = $1
+	  AND u.deleted_at IS NULL
+`
+
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 func (r *Repository) GetProfile(ctx context.Context, userID int) (*domain.User, error) {
@@ -313,4 +341,39 @@ func (r *Repository) SearchUsers(
 	}
 
 	return users, nil
+}
+
+func (r *Repository) GetPublicProfile(
+	ctx context.Context,
+	userID int,
+	viewerID int,
+) (*domain.User, error) {
+	user := &domain.User{}
+
+	err := r.pool.QueryRow(
+		ctx,
+		queryGetPublicProfile,
+		userID,
+		viewerID,
+	).Scan(
+		&user.ID,
+		&user.Name,
+		&user.UserTag,
+		&user.BirthDate,
+		&user.Description,
+		&user.AvatarURL,
+		&user.CreatedAt,
+		&user.FollowersCount,
+		&user.IsSubscribed,
+	)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrUserNotFound
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	return user, nil
 }

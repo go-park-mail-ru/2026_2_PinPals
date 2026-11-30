@@ -18,6 +18,7 @@ import (
 
 type UserService interface {
 	GetProfile(ctx context.Context, userID int) (*domain.User, error)
+	GetPublicProfile(ctx context.Context, userID int, viewerID int) (*domain.User, error)
 	UpdateProfile(ctx context.Context, userID int, input domain.UpdateProfileInput) (*domain.User, error)
 	DeleteProfile(ctx context.Context, userID int) error
 }
@@ -89,12 +90,22 @@ func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "некорректный идентификатор пользователя")
 		return
 	}
-	user, err := h.service.GetProfile(r.Context(), userID)
+	viewerID, _ := middleware.UserIDFromContext(r.Context())
+
+	user, err := h.service.GetPublicProfile(
+		r.Context(),
+		userID,
+		viewerID,
+	)
 	if err != nil {
 		h.writeError(w, r, err, "не удалось получить профиль")
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, PublicUserResponseFromDomain(*user, h.options.BaseURL))
+	httpx.WriteJSON(
+		w,
+		http.StatusOK,
+		PublicUserResponseFromDomain(*user, h.options.BaseURL),
+	)
 }
 
 // UpdateMe godoc

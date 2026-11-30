@@ -32,7 +32,7 @@ func RegisterRoutes(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool,
 	imageHandler := images.NewHandler(cfg.App.ImageDir)
 
 	mux.HandleFunc("POST /api/v1/pins/search", pinHandler.List)
-	mux.HandleFunc("GET /api/v1/pins/{pinID}", pinHandler.GetByID)
+	mux.Handle("GET /api/v1/pins/{pinID}",middleware.OptionalAccess(tokenManager)(http.HandlerFunc(pinHandler.GetByID)),)
 	mux.Handle(
 		"POST /api/v1/pins",
 		middleware.CSRF(middleware.Access(tokenManager)(http.HandlerFunc(pinHandler.Create))),

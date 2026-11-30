@@ -33,6 +33,7 @@ type PinService interface {
 	GetByID(
 		ctx context.Context,
 		id int,
+		viewerID int,
 	) (domain.PinWithAuthor, error)
 
 	Update(
@@ -140,12 +141,13 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 // @Router /pins/{pinID} [get]
 func (h *Handler) GetByID(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("pinID"))
+	viewerID, _ := middleware.UserIDFromContext(r.Context())
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid pin id")
 		return
 	}
 
-	pin, err := h.service.GetByID(r.Context(), id)
+	pin, err := h.service.GetByID(r.Context(), id, viewerID)
 	if err != nil {
 		switch {
 		case errors.Is(err, domain.ErrValidation):

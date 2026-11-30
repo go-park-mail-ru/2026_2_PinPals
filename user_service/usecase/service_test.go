@@ -17,6 +17,14 @@ type fakeRepository struct {
 	deleted                      bool
 }
 
+func (f *fakeRepository) GetPublicProfile(
+	_ context.Context,
+	_ int,
+	_ int,
+) (*domain.User, error) {
+	return f.user, f.getErr
+}
+
 func (f *fakeRepository) GetProfile(context.Context, int) (*domain.User, error) {
 	return f.user, f.getErr
 }
