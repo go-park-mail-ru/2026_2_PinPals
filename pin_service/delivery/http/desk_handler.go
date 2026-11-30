@@ -19,7 +19,7 @@ import (
 type DeskService interface {
 	Create(context.Context, int, domain.CreateDeskInput) (domain.Desk, error)
 	ListOwn(context.Context, int) ([]domain.Desk, error)
-	ListPublic(context.Context, int, int) ([]domain.Desk, error)
+	ListPublic(context.Context, int, int, int) ([]domain.Desk, error)
 	GetWithPins(context.Context, int, int) (domain.DeskWithPins, error)
 	Update(context.Context, int, int, domain.UpdateDeskInput) (domain.Desk, error)
 	Delete(context.Context, int, int) error
@@ -196,11 +196,12 @@ func (h *DeskHandler) ListOwn(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListPublic godoc
-// @Summary Получить публичные доски пользователя
+// @Summary Получить доступные доски пользователя
 // @Tags Desks
 // @Produce json
 // @Param userID path int true "Идентификатор пользователя"
 // @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{}
 // @Router /users/{userID}/desks [get]
 func (h *DeskHandler) ListPublic(w http.ResponseWriter, r *http.Request) {
 	ownerID, err := strconv.Atoi(r.PathValue("userID"))
@@ -208,7 +209,8 @@ func (h *DeskHandler) ListPublic(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "Некорректный идентификатор пользователя")
 		return
 	}
-	desks, err := h.service.ListPublic(r.Context(), ownerID, 100)
+	visitorID, _ := middleware.UserIDFromContext(r.Context())
+	desks, err := h.service.ListPublic(r.Context(), ownerID, visitorID, 100)
 	if err != nil {
 		h.writeError(w, r, err)
 		return

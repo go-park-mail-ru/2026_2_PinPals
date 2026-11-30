@@ -32,6 +32,7 @@ func TestRegisterRoutes(t *testing.T) {
 		{http.MethodPost, "/api/v1/desks", "POST /api/v1/desks"},
 		{http.MethodGet, "/api/v1/desks/me", "GET /api/v1/desks/me"},
 		{http.MethodGet, "/api/v1/users/3/desks", "GET /api/v1/users/{userID}/desks"},
+		{http.MethodGet, "/api/v1/desks/search?q=art", "GET /api/v1/desks/search"},
 		{http.MethodGet, "/api/v1/desks/4", "GET /api/v1/desks/{deskID}"},
 		{http.MethodPatch, "/api/v1/desks/4", "PATCH /api/v1/desks/{deskID}"},
 		{http.MethodDelete, "/api/v1/desks/4", "DELETE /api/v1/desks/{deskID}"},

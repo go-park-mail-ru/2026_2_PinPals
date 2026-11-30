@@ -29,8 +29,14 @@ func TestRepositoryRejectsInvalidInputsBeforeDatabaseAccess(t *testing.T) {
 	if _, err := repo.CreateDesk(ctx, 1, domain.CreateDeskInput{EntryStatus: 3}); err != domain.ErrValidation {
 		t.Fatalf("CreateDesk error=%v", err)
 	}
-	if _, err := repo.ListPublic(ctx, 1, 0); err != domain.ErrValidation {
+	if _, err := repo.ListPublic(ctx, 1, 0, 0); err != domain.ErrValidation {
 		t.Fatalf("ListPublic error=%v", err)
+	}
+	if _, err := repo.ListPublic(ctx, 1, -1, 10); err != domain.ErrValidation {
+		t.Fatalf("ListPublic visitor error=%v", err)
+	}
+	if _, err := repo.IsSubscribed(ctx, 0, 1); err != domain.ErrValidation {
+		t.Fatalf("IsSubscribed subscriber error=%v", err)
 	}
 	invalidStatus := int16(-1)
 	if _, err := repo.UpdateDesk(ctx, 1, domain.UpdateDeskInput{EntryStatus: &invalidStatus}); err != domain.ErrValidation {

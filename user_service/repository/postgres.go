@@ -32,10 +32,13 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 }
 
 const queryGetProfile = `
-	SELECT user_id, name, user_tag, birth_date, description, avatar_url, created_at
-	FROM "user"
-	WHERE user_id = $1
-	  AND deleted_at IS NULL
+	SELECT
+		u.user_id, u.name, u.user_tag,
+		u.birth_date, u.description, u.avatar_url, u.created_at,
+		(SELECT COUNT(*) FROM subscription s WHERE s.subscribee_id = u.user_id) AS followers_count
+	FROM "user" AS u
+	WHERE u.user_id = $1
+	  AND u.deleted_at IS NULL
 `
 
 const queryDeleteProfile = `
@@ -90,6 +93,7 @@ func (r *Repository) GetProfile(ctx context.Context, userID int) (*domain.User, 
 		&user.Description,
 		&user.AvatarURL,
 		&user.CreatedAt,
+		&user.FollowersCount,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -154,7 +158,8 @@ WHERE user_id = $1
   AND deleted_at IS NULL
 RETURNING
     user_id, name, user_tag, birth_date, description,
-    avatar_url, created_at`
+    avatar_url, created_at,
+    (SELECT COUNT(*) FROM subscription s WHERE s.subscribee_id = "user".user_id)`
 
 	return query, args
 }
@@ -176,6 +181,7 @@ func (r *Repository) UpdateProfile(
 		&user.Description,
 		&user.AvatarURL,
 		&user.CreatedAt,
+		&user.FollowersCount,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -74,6 +74,29 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, UserResponseFromDomain(*user, h.options.BaseURL))
 }
 
+// GetUser godoc
+// @Summary Получить публичный профиль пользователя
+// @Tags Users
+// @Produce json
+// @Param userID path int true "Идентификатор пользователя"
+// @Success 200 {object} PublicUserResponse
+// @Failure 400 {object} map[string]interface{}
+// @Failure 404 {object} map[string]interface{}
+// @Router /users/{userID} [get]
+func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
+	userID, err := strconv.Atoi(r.PathValue("userID"))
+	if err != nil || userID < 1 {
+		httpx.WriteError(w, http.StatusBadRequest, "некорректный идентификатор пользователя")
+		return
+	}
+	user, err := h.service.GetProfile(r.Context(), userID)
+	if err != nil {
+		h.writeError(w, r, err, "не удалось получить профиль")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, PublicUserResponseFromDomain(*user, h.options.BaseURL))
+}
+
 // UpdateMe godoc
 // @Summary Изменить профиль текущего пользователя
 // @Tags Users

@@ -44,7 +44,7 @@ func RegisterRoutes(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool,
 	deskHandler := httphandler.NewDeskHandler(deskService, cfg.App.BaseURL)
 	mux.Handle("POST /api/v1/desks", middleware.CSRF(middleware.Access(tokenManager)(http.HandlerFunc(deskHandler.Create))))
 	mux.Handle("GET /api/v1/desks/me", middleware.Access(tokenManager)(http.HandlerFunc(deskHandler.ListOwn)))
-	mux.HandleFunc("GET /api/v1/users/{userID}/desks", deskHandler.ListPublic)
+	mux.Handle("GET /api/v1/users/{userID}/desks", middleware.OptionalAccess(tokenManager)(http.HandlerFunc(deskHandler.ListPublic)))
 	mux.Handle("GET /api/v1/desks/{deskID}", middleware.OptionalAccess(tokenManager)(http.HandlerFunc(deskHandler.GetByID)))
 	mux.Handle("PATCH /api/v1/desks/{deskID}", middleware.CSRF(middleware.Access(tokenManager)(http.HandlerFunc(deskHandler.Update))))
 	mux.Handle("DELETE /api/v1/desks/{deskID}", middleware.CSRF(middleware.Access(tokenManager)(http.HandlerFunc(deskHandler.Delete))))
@@ -60,7 +60,7 @@ func RegisterRoutes(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool,
 	searchService := usecase.NewSearchService(pinRepository)
 	searchHandler := httphandler.NewSearchHandler(searchService, cfg.App.BaseURL)
 	mux.HandleFunc("GET /api/v1/pins/search", searchHandler.SearchPins)
-	mux.HandleFunc("GET /api/v1/desks/search", searchHandler.SearchDesks)
+	mux.Handle("GET /api/v1/desks/search", middleware.OptionalAccess(tokenManager)(http.HandlerFunc(searchHandler.SearchDesks)))
 	return nil
 
 }
