@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        v7.36.2
-// source: api/proxy/v1/proxy.proto
+// source: proxy/v1/proxy.proto
 
 package proxyv1
 
@@ -31,7 +31,7 @@ type HTTPHeader struct {
 
 func (x *HTTPHeader) Reset() {
 	*x = HTTPHeader{}
-	mi := &file_api_proxy_v1_proxy_proto_msgTypes[0]
+	mi := &file_proxy_v1_proxy_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -43,7 +43,7 @@ func (x *HTTPHeader) String() string {
 func (*HTTPHeader) ProtoMessage() {}
 
 func (x *HTTPHeader) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proxy_v1_proxy_proto_msgTypes[0]
+	mi := &file_proxy_v1_proxy_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -56,7 +56,7 @@ func (x *HTTPHeader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HTTPHeader.ProtoReflect.Descriptor instead.
 func (*HTTPHeader) Descriptor() ([]byte, []int) {
-	return file_api_proxy_v1_proxy_proto_rawDescGZIP(), []int{0}
+	return file_proxy_v1_proxy_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *HTTPHeader) GetName() string {
@@ -86,7 +86,7 @@ type HTTPRequest struct {
 
 func (x *HTTPRequest) Reset() {
 	*x = HTTPRequest{}
-	mi := &file_api_proxy_v1_proxy_proto_msgTypes[1]
+	mi := &file_proxy_v1_proxy_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -98,7 +98,7 @@ func (x *HTTPRequest) String() string {
 func (*HTTPRequest) ProtoMessage() {}
 
 func (x *HTTPRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proxy_v1_proxy_proto_msgTypes[1]
+	mi := &file_proxy_v1_proxy_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -111,7 +111,7 @@ func (x *HTTPRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HTTPRequest.ProtoReflect.Descriptor instead.
 func (*HTTPRequest) Descriptor() ([]byte, []int) {
-	return file_api_proxy_v1_proxy_proto_rawDescGZIP(), []int{1}
+	return file_proxy_v1_proxy_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *HTTPRequest) GetMethod() string {
@@ -160,7 +160,7 @@ type HTTPResponse struct {
 
 func (x *HTTPResponse) Reset() {
 	*x = HTTPResponse{}
-	mi := &file_api_proxy_v1_proxy_proto_msgTypes[2]
+	mi := &file_proxy_v1_proxy_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -172,7 +172,7 @@ func (x *HTTPResponse) String() string {
 func (*HTTPResponse) ProtoMessage() {}
 
 func (x *HTTPResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proxy_v1_proxy_proto_msgTypes[2]
+	mi := &file_proxy_v1_proxy_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -185,7 +185,7 @@ func (x *HTTPResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HTTPResponse.ProtoReflect.Descriptor instead.
 func (*HTTPResponse) Descriptor() ([]byte, []int) {
-	return file_api_proxy_v1_proxy_proto_rawDescGZIP(), []int{2}
+	return file_proxy_v1_proxy_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *HTTPResponse) GetStatusCode() int32 {
@@ -209,11 +209,11 @@ func (x *HTTPResponse) GetBody() []byte {
 	return nil
 }
 
-var File_api_proxy_v1_proxy_proto protoreflect.FileDescriptor
+var File_proxy_v1_proxy_proto protoreflect.FileDescriptor
 
-const file_api_proxy_v1_proxy_proto_rawDesc = "" +
+const file_proxy_v1_proxy_proto_rawDesc = "" +
 	"\n" +
-	"\x18api/proxy/v1/proxy.proto\x12\bproxy.v1\"6\n" +
+	"\x14proxy/v1/proxy.proto\x12\bproxy.v1\"6\n" +
 	"\n" +
 	"HTTPHeader\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
@@ -233,24 +233,24 @@ const file_api_proxy_v1_proxy_proto_rawDesc = "" +
 	"\aForward\x12\x15.proxy.v1.HTTPRequest\x1a\x16.proxy.v1.HTTPResponseB%Z#2026_2_PinPals/gen/proxy/v1;proxyv1b\x06proto3"
 
 var (
-	file_api_proxy_v1_proxy_proto_rawDescOnce sync.Once
-	file_api_proxy_v1_proxy_proto_rawDescData []byte
+	file_proxy_v1_proxy_proto_rawDescOnce sync.Once
+	file_proxy_v1_proxy_proto_rawDescData []byte
 )
 
-func file_api_proxy_v1_proxy_proto_rawDescGZIP() []byte {
-	file_api_proxy_v1_proxy_proto_rawDescOnce.Do(func() {
-		file_api_proxy_v1_proxy_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_proxy_v1_proxy_proto_rawDesc), len(file_api_proxy_v1_proxy_proto_rawDesc)))
+func file_proxy_v1_proxy_proto_rawDescGZIP() []byte {
+	file_proxy_v1_proxy_proto_rawDescOnce.Do(func() {
+		file_proxy_v1_proxy_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_proxy_v1_proxy_proto_rawDesc), len(file_proxy_v1_proxy_proto_rawDesc)))
 	})
-	return file_api_proxy_v1_proxy_proto_rawDescData
+	return file_proxy_v1_proxy_proto_rawDescData
 }
 
-var file_api_proxy_v1_proxy_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
-var file_api_proxy_v1_proxy_proto_goTypes = []any{
+var file_proxy_v1_proxy_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_proxy_v1_proxy_proto_goTypes = []any{
 	(*HTTPHeader)(nil),   // 0: proxy.v1.HTTPHeader
 	(*HTTPRequest)(nil),  // 1: proxy.v1.HTTPRequest
 	(*HTTPResponse)(nil), // 2: proxy.v1.HTTPResponse
 }
-var file_api_proxy_v1_proxy_proto_depIdxs = []int32{
+var file_proxy_v1_proxy_proto_depIdxs = []int32{
 	0, // 0: proxy.v1.HTTPRequest.headers:type_name -> proxy.v1.HTTPHeader
 	0, // 1: proxy.v1.HTTPResponse.headers:type_name -> proxy.v1.HTTPHeader
 	1, // 2: proxy.v1.HTTPProxy.Forward:input_type -> proxy.v1.HTTPRequest
@@ -262,26 +262,26 @@ var file_api_proxy_v1_proxy_proto_depIdxs = []int32{
 	0, // [0:2] is the sub-list for field type_name
 }
 
-func init() { file_api_proxy_v1_proxy_proto_init() }
-func file_api_proxy_v1_proxy_proto_init() {
-	if File_api_proxy_v1_proxy_proto != nil {
+func init() { file_proxy_v1_proxy_proto_init() }
+func file_proxy_v1_proxy_proto_init() {
+	if File_proxy_v1_proxy_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proxy_v1_proxy_proto_rawDesc), len(file_api_proxy_v1_proxy_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proxy_v1_proxy_proto_rawDesc), len(file_proxy_v1_proxy_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_api_proxy_v1_proxy_proto_goTypes,
-		DependencyIndexes: file_api_proxy_v1_proxy_proto_depIdxs,
-		MessageInfos:      file_api_proxy_v1_proxy_proto_msgTypes,
+		GoTypes:           file_proxy_v1_proxy_proto_goTypes,
+		DependencyIndexes: file_proxy_v1_proxy_proto_depIdxs,
+		MessageInfos:      file_proxy_v1_proxy_proto_msgTypes,
 	}.Build()
-	File_api_proxy_v1_proxy_proto = out.File
-	file_api_proxy_v1_proxy_proto_goTypes = nil
-	file_api_proxy_v1_proxy_proto_depIdxs = nil
+	File_proxy_v1_proxy_proto = out.File
+	file_proxy_v1_proxy_proto_goTypes = nil
+	file_proxy_v1_proxy_proto_depIdxs = nil
 }

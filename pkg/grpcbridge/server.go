@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 
 	proxyv1 "2026_2_PinPals/gen/proxy/v1"
@@ -62,11 +61,18 @@ func (s *Server) Forward(
 		)
 	}
 
-	httpReq := httptest.NewRequest(
+		httpReq, err := http.NewRequestWithContext(
+		ctx,
 		req.Method,
 		req.Path,
 		bytes.NewReader(req.Body),
-	).WithContext(ctx)
+	)
+	if err != nil {
+		return nil, status.Error(
+			codes.InvalidArgument,
+			"invalid HTTP request",
+		)
+	}
 
 	httpReq.URL.RawQuery = req.RawQuery
 
@@ -81,19 +87,18 @@ func (s *Server) Forward(
 		)
 	}
 
-	recorder := httptest.NewRecorder()
+	writer := newResponseWriter()
 
-	s.handler.ServeHTTP(recorder, httpReq)
+	s.handler.ServeHTTP(writer, httpReq)
 
-	result := recorder.Result()
-	defer result.Body.Close()
+	statusCode, headers := writer.result()
 
 	response := &proxyv1.HTTPResponse{
-		StatusCode: int32(result.StatusCode),
-		Body:       recorder.Body.Bytes(),
+		StatusCode: int32(statusCode),
+		Body:       writer.body.Bytes(),
 	}
 
-	for name, values := range result.Header {
+	for name, values := range headers {
 		for _, value := range values {
 			response.Headers = append(
 				response.Headers,

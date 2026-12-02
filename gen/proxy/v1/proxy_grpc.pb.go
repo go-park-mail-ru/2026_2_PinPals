@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.2
 // - protoc             v7.36.2
-// source: api/proxy/v1/proxy.proto
+// source: proxy/v1/proxy.proto
 
 package proxyv1
 
@@ -117,5 +117,5 @@ var HTTPProxy_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "api/proxy/v1/proxy.proto",
+	Metadata: "proxy/v1/proxy.proto",
 }
