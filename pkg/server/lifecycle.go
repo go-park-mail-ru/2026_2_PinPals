@@ -12,15 +12,17 @@ import (
 	"time"
 
 	"2026_2_PinPals/pkg/config"
+	"2026_2_PinPals/pkg/database"
 	"2026_2_PinPals/pkg/middleware"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"2026_2_PinPals/pkg/metrics"
 )
 
 func Run(
 	ctx context.Context,
-	setupDB func(context.Context, *config.Config, *slog.Logger) (*pgxpool.Pool, error),
-	registerRoutes func(*config.Config, *slog.Logger, *pgxpool.Pool, *http.ServeMux),
+	registerRoutes func(*config.Config, *slog.Logger, *pgxpool.Pool, *http.ServeMux) func(),
 ) error {
 	cfg := config.MustLoad()
 
@@ -33,11 +35,12 @@ func Run(
 		),
 	)
 
-	pool, err := setupDB(ctx, cfg, logger)
+	pool, err := database.NewPostgresPool(ctx, cfg.Postgres.DSN(), logger)
 	if err != nil {
 		return fmt.Errorf("setup db: %w", err)
 	}
 	defer pool.Close()
+	metrics.RegisterPool(pool)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -45,14 +48,24 @@ func Run(
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
-	registerRoutes(cfg, logger, pool, mux)
+	shutdownRoutes := registerRoutes(cfg, logger, pool, mux)
 
-	var handler http.Handler = mux
-	handler = RequestLogger(logger)(handler)
+	var handler http.Handler = metrics.Middleware(mux)
 	handler = middleware.CORS(cfg.CORS.AllowedOrigins)(handler)
 	handler = middleware.SecurityHeaders(handler)
+	handler = middleware.RequestLogger(logger)(handler)
 
 	httpServer := New(":"+cfg.App.Port, handler)
+	if shutdownRoutes != nil {
+		httpServer.RegisterOnShutdown(shutdownRoutes)
+	}
+
+	metricsServer := metrics.NewServer(":" + cfg.App.MetricsPort)
+	go func() {
+		if err := metricsServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Error("metrics server stopped", "error", err)
+		}
+	}()
 
 	shutdownCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -71,12 +84,17 @@ func Run(
 	case err := <-errCh:
 		if err != nil {
 			logger.Error("server stopped unexpectedly", "error", err)
+			_ = httpServer.Close()
+			if shutdownRoutes != nil {
+				shutdownRoutes()
+			}
 			return err
 		}
 	}
 
 	shutdownRequestCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelShutdown()
+	_ = metricsServer.Shutdown(shutdownRequestCtx)
 	if err := httpServer.Shutdown(shutdownRequestCtx); err != nil {
 		logger.Error("graceful shutdown failed", "error", err)
 		return err

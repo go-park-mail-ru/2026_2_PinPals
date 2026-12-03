@@ -9,6 +9,8 @@ import (
 
 	"2026_2_PinPals/pkg/images"
 	"2026_2_PinPals/user_service/domain"
+	"net/url"
+	"strconv"
 )
 
 // UpdateProfileRequest contains only profile text fields. Avatar files are
@@ -82,13 +84,14 @@ func decodeDeskNullableString(raw json.RawMessage) (*string, error) {
 }
 
 type UserResponse struct {
-	ID          int       `json:"user_id"`
-	Name        string    `json:"name"`
-	UserTag     string    `json:"user_tag"`
-	BirthDate   time.Time `json:"birth_date"`
-	Description *string   `json:"description,omitempty"`
-	AvatarURL   *string   `json:"avatar_url,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID             int       `json:"user_id"`
+	Name           string    `json:"name"`
+	UserTag        string    `json:"user_tag"`
+	BirthDate      time.Time `json:"birth_date"`
+	Description    *string   `json:"description,omitempty"`
+	AvatarURL      *string   `json:"avatar_url,omitempty"`
+	CreatedAt      time.Time `json:"created_at"`
+	FollowersCount int64     `json:"followers_count"`
 }
 
 func UserResponseFromDomain(u domain.User, baseURL string) UserResponse {
@@ -98,12 +101,104 @@ func UserResponseFromDomain(u domain.User, baseURL string) UserResponse {
 		avatarURL = &publicURL
 	}
 	return UserResponse{
+		ID:             u.ID,
+		Name:           u.Name,
+		UserTag:        u.UserTag,
+		BirthDate:      u.BirthDate,
+		Description:    u.Description,
+		AvatarURL:      avatarURL,
+		CreatedAt:      u.CreatedAt,
+		FollowersCount: u.FollowersCount,
+	}
+}
+
+// PublicUserResponse deliberately omits birth_date from the public profile.
+type PublicUserResponse struct {
+	ID             int       `json:"user_id"`
+	Name           string    `json:"name"`
+	UserTag        string    `json:"user_tag"`
+	Description    *string   `json:"description,omitempty"`
+	AvatarURL      *string   `json:"avatar_url,omitempty"`
+	CreatedAt      time.Time `json:"created_at"`
+	FollowersCount int64     `json:"followers_count"`
+	IsSubscribed   bool      `json:"is_subscribed"`
+}
+
+func PublicUserResponseFromDomain(u domain.User, baseURL string) PublicUserResponse {
+	avatarURL := u.AvatarURL
+	if avatarURL != nil {
+		publicURL := images.PublicURL(baseURL, *avatarURL)
+		avatarURL = &publicURL
+	}
+
+	return PublicUserResponse{
+		ID:             u.ID,
+		Name:           u.Name,
+		UserTag:        u.UserTag,
+		Description:    u.Description,
+		AvatarURL:      avatarURL,
+		CreatedAt:      u.CreatedAt,
+		FollowersCount: u.FollowersCount,
+		IsSubscribed:   u.IsSubscribed,
+	}
+}
+
+type SearchRequest struct {
+	Query  string
+	Limit  int
+	Offset int
+}
+
+func NewSearchRequest(values url.Values) (SearchRequest, error) {
+	req := SearchRequest{Query: strings.TrimSpace(values.Get("q")), Limit: 20}
+	if raw := values.Get("limit"); raw != "" {
+		limit, err := strconv.Atoi(raw)
+		if err != nil {
+			return req, domain.ErrValidation
+		}
+		req.Limit = limit
+	}
+	if raw := values.Get("offset"); raw != "" {
+		offset, err := strconv.Atoi(raw)
+		if err != nil {
+			return req, domain.ErrValidation
+		}
+		req.Offset = offset
+	}
+	return req, nil
+}
+
+type UserSearchItemResponse struct {
+	ID          int     `json:"user_id"`
+	Name        string  `json:"name"`
+	UserTag     string  `json:"user_tag"`
+	Description *string `json:"description,omitempty"`
+	AvatarURL   *string `json:"avatar_url,omitempty"`
+}
+
+func UserSearchItemResponseFromDomain(u domain.User, baseURL string) UserSearchItemResponse {
+	avatarURL := u.AvatarURL
+	if avatarURL != nil {
+		publicURL := images.PublicURL(baseURL, *avatarURL)
+		avatarURL = &publicURL
+	}
+	return UserSearchItemResponse{
 		ID:          u.ID,
 		Name:        u.Name,
 		UserTag:     u.UserTag,
-		BirthDate:   u.BirthDate,
 		Description: u.Description,
 		AvatarURL:   avatarURL,
-		CreatedAt:   u.CreatedAt,
 	}
+}
+
+type SearchUsersResponse struct {
+	Users []UserSearchItemResponse `json:"users"`
+}
+
+func SearchUsersResponseFromDomain(users []domain.User, baseURL string) SearchUsersResponse {
+	out := SearchUsersResponse{Users: make([]UserSearchItemResponse, len(users))}
+	for i, user := range users {
+		out.Users[i] = UserSearchItemResponseFromDomain(user, baseURL)
+	}
+	return out
 }

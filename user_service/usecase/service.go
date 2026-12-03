@@ -10,6 +10,7 @@ import (
 
 type UserRepository interface {
 	GetProfile(ctx context.Context, userID int) (*domain.User, error)
+	GetPublicProfile(ctx context.Context, userID int, viewerID int) (*domain.User, error)
 	UpdateProfile(ctx context.Context, userID int, input *domain.UpdateProfileInput) (*domain.User, error)
 	DeleteProfile(ctx context.Context, userID int) error
 }
@@ -23,6 +24,18 @@ func (s *Service) GetProfile(ctx context.Context, userID int) (*domain.User, err
 		return nil, domain.ErrValidation
 	}
 	return s.repository.GetProfile(ctx, userID)
+}
+
+func (s *Service) GetPublicProfile(
+	ctx context.Context,
+	userID int,
+	viewerID int,
+) (*domain.User, error) {
+	if userID < 1 || viewerID < 0 {
+		return nil, domain.ErrValidation
+	}
+
+	return s.repository.GetPublicProfile(ctx, userID, viewerID)
 }
 
 func (s *Service) UpdateProfile(ctx context.Context, userID int, input domain.UpdateProfileInput) (*domain.User, error) {

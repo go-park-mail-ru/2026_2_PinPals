@@ -40,11 +40,19 @@ type TokenManager struct {
 	store  RevocationStore
 }
 
-func NewTokenManager(secret []byte, ttlSeconds int64) *TokenManager {
-	return &TokenManager{secret: secret, ttl: ttlSeconds}
+type TokenManagerOption func(*TokenManager)
+
+func WithRevocationStore(store RevocationStore) TokenManagerOption {
+	return func(tm *TokenManager) { tm.store = store }
 }
 
-func (tm *TokenManager) SetRevocationStore(store RevocationStore) { tm.store = store }
+func NewTokenManager(secret []byte, ttlSeconds int64, opts ...TokenManagerOption) *TokenManager {
+	tm := &TokenManager{secret: secret, ttl: ttlSeconds}
+	for _, opt := range opts {
+		opt(tm)
+	}
+	return tm
+}
 
 type Claims struct {
 	UserID int `json:"user_id"`
@@ -138,27 +146,32 @@ func (tm *TokenManager) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// OptionalMiddleware разрешает анонимный доступ, но проверяет подпись и отзыв токена,
-// если клиент передал cookie или Bearer-токен.
+
 func (tm *TokenManager) OptionalMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		tokenString := TokenFromRequest(r)
-		if tokenString == "" {
-			next.ServeHTTP(w, r)
-			return
-		}
-		claims, err := tm.parse(tokenString)
-		if err != nil {
-			writeUnauthorized(w)
-			return
-		}
-		if tm.rejected(r.Context(), claims) {
-			writeUnauthorized(w)
-			return
-		}
-		ctx := context.WithValue(r.Context(), userIDKey, claims.UserID)
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        tokenString := TokenFromRequest(r)
+
+        // Пользователь не авторизован.
+        // Разрешаем публичный доступ.
+        if tokenString == "" {
+            next.ServeHTTP(w, r)
+            return
+        }
+
+        claims, err := tm.parse(tokenString)
+        if err != nil {
+            next.ServeHTTP(w, r)
+            return
+        }
+
+        if tm.rejected(r.Context(), claims) {
+            next.ServeHTTP(w, r)
+            return
+        }
+        ctx := context.WithValue(r.Context(), userIDKey, claims.UserID)
+
+        next.ServeHTTP(w, r.WithContext(ctx))
+    })
 }
 
 // Revoke отзывает JWT на сервере; сама очистка cookie не заменяет этот вызов.

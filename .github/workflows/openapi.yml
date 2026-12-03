@@ -2,11 +2,12 @@ name: OpenAPI documentation
 
 on:
   push:
-    branches: [develop, RK2_combined]
+    branches: [develop]
     paths:
       - 'auth_service/**'
       - 'pin_service/**'
       - 'user_service/**'
+      - 'chat_service/**'
       - 'cmd/**'
       - 'pkg/**'
       - 'Makefile'
@@ -15,11 +16,12 @@ on:
       - '.github/workflows/openapi.yml'
       - 'site/**'
   pull_request:
-    branches: [develop, RK2_combined]
+    branches: [develop]
     paths:
       - 'auth_service/**'
       - 'pin_service/**'
       - 'user_service/**'
+      - 'chat_service/**'
       - 'cmd/**'
       - 'pkg/**'
       - 'Makefile'
@@ -43,17 +45,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
 
       - name: Generate OpenAPI specifications for services present in this branch
         run: |
-          for entry in "auth_service:auth" "pin_service:pin" "user_service:user"; do
+          for entry in "auth_service:auth" "pin_service:pin" "user_service:user" "chat_service:chat"; do
             service="${entry%%:*}"
             output="${entry##*:}"
             if [ -f "cmd/${service}/main.go" ] && [ -d "${service}" ]; then
@@ -69,7 +71,7 @@ jobs:
           mkdir -p site
           test -s site/index.html
 
-          for spec in auth pin user; do
+          for spec in auth pin user chat; do
             if [ -f "docs/${spec}/swagger.yaml" ]; then
               mkdir -p "site/${spec}"
               cp "docs/${spec}/swagger.yaml" "site/${spec}/openapi.yaml"
@@ -112,7 +114,7 @@ jobs:
 
 
       - name: Upload specifications as workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pinpals-openapi-${{ github.sha }}
           path: site/
@@ -120,7 +122,7 @@ jobs:
 
       - name: Upload GitHub Pages artifact
         if: github.ref == 'refs/heads/develop'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site/
 
@@ -134,4 +136,4 @@ jobs:
     steps:
       - name: Deploy OpenAPI documentation
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

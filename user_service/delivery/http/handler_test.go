@@ -43,7 +43,7 @@ func serveAsUserRequest(t *testing.T, userID int, next http.Handler, req *http.R
 func TestGetMeReturnsCurrentUser(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	service := httpmocks.NewMockUserService(ctrl)
-	service.EXPECT().GetProfile(gomock.Any(), 9).Return(&domain.User{ID: 9, Name: "Alex", UserTag: "alex"}, nil)
+	service.EXPECT().GetProfile(gomock.Any(), 9).Return(&domain.User{ID: 9, Name: "Alex", UserTag: "alex", FollowersCount: 3}, nil)
 	h := NewHandler(service)
 	rec := serveAsUser(t, 9, http.HandlerFunc(h.GetMe), http.MethodGet, "/api/v1/users/me", "")
 	if rec.Code != http.StatusOK {
@@ -53,8 +53,41 @@ func TestGetMeReturnsCurrentUser(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.ID != 9 {
+	if got.ID != 9 || got.FollowersCount != 3 || !bytes.Contains(rec.Body.Bytes(), []byte(`"followers_count":3`)) {
 		t.Fatalf("unexpected user response: %#v", got)
+	}
+}
+
+func TestGetPublicUserReturnsFollowerCountWithoutBirthDate(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	service := httpmocks.NewMockUserService(ctrl)
+	service.EXPECT().GetPublicProfile(gomock.Any(), 42, 0).Return(&domain.User{
+		ID: 42, Name: "Author", UserTag: "author", FollowersCount: 0,
+		IsSubscribed: false,
+	}, nil)
+	h := NewHandler(service)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/users/42", nil)
+	req.SetPathValue("userID", "42")
+	rec := httptest.NewRecorder()
+	h.GetUser(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !bytes.Contains(rec.Body.Bytes(), []byte(`"followers_count":0`)) || bytes.Contains(rec.Body.Bytes(), []byte(`"birth_date"`)) {
+		t.Fatalf("unexpected public profile response: %s", rec.Body.String())
+	}
+}
+
+func TestGetPublicUserRejectsInvalidID(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	service := httpmocks.NewMockUserService(ctrl)
+	h := NewHandler(service)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/users/not-a-number", nil)
+	req.SetPathValue("userID", "not-a-number")
+	rec := httptest.NewRecorder()
+	h.GetUser(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 

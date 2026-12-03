@@ -2,7 +2,6 @@ package pin_service
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -19,30 +18,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func SetupPostgres(ctx context.Context, cfg *config.Config, logger *slog.Logger) (*pgxpool.Pool, error) {
-	pool, err := pgxpool.New(ctx, cfg.Postgres.DSN())
-	if err != nil {
-		logger.Error("failed to create postgres pool", "error", err)
-		return nil, fmt.Errorf("create postgres pool: %w", err)
-	}
-
-	pingCtx, cancelPoolPing := context.WithTimeout(ctx, 5*time.Second)
-	defer cancelPoolPing()
-	if err := pool.Ping(pingCtx); err != nil {
-		logger.Error("failed to connect to postgres", "error", err)
-		pool.Close()
-		return nil, fmt.Errorf("connect to postgres: %w", err)
-	}
-
-	return pool, nil
-}
-
-func RegisterRoutes(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, mux *http.ServeMux) {
+func RegisterRoutes(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, mux *http.ServeMux) func() {
 	tokenManager := middleware.NewTokenManager(
 		[]byte(cfg.Auth.JWTSecret),
 		int64(cfg.Auth.TokenTTL/time.Second),
+		middleware.WithRevocationStore(middleware.NewPostgresTokenStore(pool)),
 	)
-	tokenManager.SetRevocationStore(middleware.NewPostgresTokenStore(pool))
 
 	pinRepository := repository.NewRepository(pool)
 	pinService := usecase.NewService(pinRepository)
@@ -51,7 +32,7 @@ func RegisterRoutes(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool,
 	imageHandler := images.NewHandler(cfg.App.ImageDir)
 
 	mux.HandleFunc("POST /api/v1/pins/search", pinHandler.List)
-	mux.HandleFunc("GET /api/v1/pins/{pinID}", pinHandler.GetByID)
+	mux.Handle("GET /api/v1/pins/{pinID}",middleware.OptionalAccess(tokenManager)(http.HandlerFunc(pinHandler.GetByID)),)
 	mux.Handle(
 		"POST /api/v1/pins",
 		middleware.CSRF(middleware.Access(tokenManager)(http.HandlerFunc(pinHandler.Create))),
@@ -59,11 +40,11 @@ func RegisterRoutes(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool,
 	mux.Handle("PATCH /api/v1/pins/{pinID}", middleware.CSRF(middleware.Access(tokenManager)(http.HandlerFunc(pinHandler.Update))))
 
 	mux.Handle("DELETE /api/v1/pins/{pinID}", middleware.CSRF(middleware.Access(tokenManager)(http.HandlerFunc(pinHandler.Delete))))
-	deskService := usecase.NewDeskService(pinRepository)
-	deskHandler := httphandler.NewDeskHandler(deskService, cfg.App.BaseURL, images.NewStorage(cfg.App.ImageDir))
+	deskService := usecase.NewDeskService(pinRepository, images.NewStorage(cfg.App.ImageDir))
+	deskHandler := httphandler.NewDeskHandler(deskService, cfg.App.BaseURL)
 	mux.Handle("POST /api/v1/desks", middleware.CSRF(middleware.Access(tokenManager)(http.HandlerFunc(deskHandler.Create))))
 	mux.Handle("GET /api/v1/desks/me", middleware.Access(tokenManager)(http.HandlerFunc(deskHandler.ListOwn)))
-	mux.HandleFunc("GET /api/v1/users/{userID}/desks", deskHandler.ListPublic)
+	mux.Handle("GET /api/v1/users/{userID}/desks", middleware.OptionalAccess(tokenManager)(http.HandlerFunc(deskHandler.ListPublic)))
 	mux.Handle("GET /api/v1/desks/{deskID}", middleware.OptionalAccess(tokenManager)(http.HandlerFunc(deskHandler.GetByID)))
 	mux.Handle("PATCH /api/v1/desks/{deskID}", middleware.CSRF(middleware.Access(tokenManager)(http.HandlerFunc(deskHandler.Update))))
 	mux.Handle("DELETE /api/v1/desks/{deskID}", middleware.CSRF(middleware.Access(tokenManager)(http.HandlerFunc(deskHandler.Delete))))
@@ -75,8 +56,15 @@ func RegisterRoutes(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool,
 	mux.Handle("DELETE /api/v1/pins/{pinID}/like", middleware.CSRF(middleware.Access(tokenManager)(http.HandlerFunc(likeHandler.Remove))))
 	mux.Handle("GET /api/v1/pins/{pinID}/likes", middleware.OptionalAccess(tokenManager)(http.HandlerFunc(likeHandler.GetStats)))
 	mux.HandleFunc("GET /images/{filename}", imageHandler.Get)
+	mux.Handle("GET /api/v1/desks/{deskID}/pins/preview", middleware.OptionalAccess(tokenManager)(http.HandlerFunc(deskHandler.GetFirstPins)))
+	searchService := usecase.NewSearchService(pinRepository)
+	searchHandler := httphandler.NewSearchHandler(searchService, cfg.App.BaseURL)
+	mux.HandleFunc("GET /api/v1/pins/search", searchHandler.SearchPins)
+	mux.Handle("GET /api/v1/desks/search", middleware.OptionalAccess(tokenManager)(http.HandlerFunc(searchHandler.SearchDesks)))
+	return nil
+
 }
 
 func Run(ctx context.Context) error {
-	return server.Run(ctx, SetupPostgres, RegisterRoutes)
+	return server.RunGRPC(ctx, RegisterRoutes)
 }

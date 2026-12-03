@@ -67,24 +67,40 @@ func (f *fakePinRepository) GetByID(
 	return f.getResult, nil
 }
 
-func (f *fakePinRepository) Update(
-    _ context.Context,
-    _ int,
-    _ domain.UpdatePinInput,
-    _ bool,
-) (domain.Pin, error) {
-    if f.updateErr != nil {
-        return domain.Pin{}, f.updateErr
-    }
+func (f *fakePinRepository) GetWithAuthor(
+	ctx context.Context,
+	id int,
+	_ int,
+) (domain.PinWithAuthor, error) {
+	pin, err := f.GetByID(ctx, id)
+	if err != nil {
+		return domain.PinWithAuthor{}, err
+	}
 
-    return f.updateResult, nil
+	return domain.PinWithAuthor{
+		Pin:    pin,
+		Author: domain.Author{ID: pin.CreatorID, Name: "Alice", UserTag: "alice"},
+	}, nil
+}
+
+func (f *fakePinRepository) Update(
+	_ context.Context,
+	_ int,
+	_ domain.UpdatePinInput,
+	_ bool,
+) (domain.Pin, error) {
+	if f.updateErr != nil {
+		return domain.Pin{}, f.updateErr
+	}
+
+	return f.updateResult, nil
 }
 
 func (f *fakePinRepository) Delete(
-    _ context.Context,
-    _ int,
+	_ context.Context,
+	_ int,
 ) error {
-    return f.deleteErr
+	return f.deleteErr
 }
 
 func TestCreatePin(t *testing.T) {
@@ -246,6 +262,7 @@ func TestGetPin(t *testing.T) {
 	pin, err := service.GetByID(
 		context.Background(),
 		10,
+		0,
 	)
 
 	if err != nil {
@@ -262,6 +279,7 @@ func TestGetPinInvalidID(t *testing.T) {
 
 	_, err := service.GetByID(
 		context.Background(),
+		0,
 		0,
 	)
 
@@ -283,6 +301,7 @@ func TestGetPinNotFound(t *testing.T) {
 	_, err := service.GetByID(
 		context.Background(),
 		10,
+		0,
 	)
 
 	if !errors.Is(err, domain.ErrPinNotFound) {

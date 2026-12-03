@@ -48,6 +48,12 @@ type PinRepository interface {
 		id int,
 	) (domain.Pin, error)
 
+	GetWithAuthor(
+		ctx context.Context,
+		id int,
+		viewerID int,
+	) (domain.PinWithAuthor, error)
+
 	Update(
 		ctx context.Context,
 		pinID int,
@@ -114,90 +120,92 @@ func (s *Service) List(ctx context.Context, limit int, cursor *domain.Cursor) (d
 	return page, nil
 }
 
-func (s *Service) GetByID(ctx context.Context, id int) (domain.Pin, error) {
-	if id < 1 {
-		return domain.Pin{}, domain.ErrValidation
+func (s *Service) GetByID(
+	ctx context.Context,
+	id int,
+	viewerID int,
+) (domain.PinWithAuthor, error) {
+	if id < 1 || viewerID < 0 {
+		return domain.PinWithAuthor{}, domain.ErrValidation
 	}
-	return s.repository.GetByID(ctx, id)
+	return s.repository.GetWithAuthor(ctx, id, viewerID)
 }
 
-
-
 func (s *Service) Update(
-    ctx context.Context,
-    userID int,
-    pinID int,
-    input domain.UpdatePinInput,
-    descriptionSet bool,
+	ctx context.Context,
+	userID int,
+	pinID int,
+	input domain.UpdatePinInput,
+	descriptionSet bool,
 ) (domain.Pin, error) {
 
-    if userID < 1 || pinID < 1 {
-        return domain.Pin{}, domain.ErrValidation
-    }
+	if userID < 1 || pinID < 1 {
+		return domain.Pin{}, domain.ErrValidation
+	}
 
-    if input.Name == nil && !descriptionSet {
-        return domain.Pin{}, domain.ErrValidation
-    }
+	if input.Name == nil && !descriptionSet {
+		return domain.Pin{}, domain.ErrValidation
+	}
 
-    if input.Name != nil {
-        name := strings.TrimSpace(*input.Name)
+	if input.Name != nil {
+		name := strings.TrimSpace(*input.Name)
 
-        if name == "" || utf8.RuneCountInString(name) > 255 {
-            return domain.Pin{}, domain.ErrValidation
-        }
+		if name == "" || utf8.RuneCountInString(name) > 255 {
+			return domain.Pin{}, domain.ErrValidation
+		}
 
-        input.Name = &name
-    }
+		input.Name = &name
+	}
 
-    if descriptionSet && input.Description != nil {
-        description := strings.TrimSpace(*input.Description)
+	if descriptionSet && input.Description != nil {
+		description := strings.TrimSpace(*input.Description)
 
-        if utf8.RuneCountInString(description) > 2000 {
-            return domain.Pin{}, domain.ErrValidation
-        }
+		if utf8.RuneCountInString(description) > 2000 {
+			return domain.Pin{}, domain.ErrValidation
+		}
 
-        input.Description = &description
-    }
+		input.Description = &description
+	}
 
-    current, err := s.repository.GetByID(ctx, pinID)
-    if err != nil {
-        return domain.Pin{}, err
-    }
+	current, err := s.repository.GetByID(ctx, pinID)
+	if err != nil {
+		return domain.Pin{}, err
+	}
 
-    if current.CreatorID != userID {
-        return domain.Pin{}, domain.ErrPinForbidden
-    }
+	if current.CreatorID != userID {
+		return domain.Pin{}, domain.ErrPinForbidden
+	}
 
-    return s.repository.Update(
-        ctx,
-        pinID,
-        input,
-        descriptionSet,
-    )
+	return s.repository.Update(
+		ctx,
+		pinID,
+		input,
+		descriptionSet,
+	)
 }
 
 func (s *Service) Delete(
-    ctx context.Context,
-    userID int,
-    pinID int,
+	ctx context.Context,
+	userID int,
+	pinID int,
 ) (domain.Pin, error) {
 
-    if userID < 1 || pinID < 1 {
-        return domain.Pin{}, domain.ErrValidation
-    }
+	if userID < 1 || pinID < 1 {
+		return domain.Pin{}, domain.ErrValidation
+	}
 
-    current, err := s.repository.GetByID(ctx, pinID)
-    if err != nil {
-        return domain.Pin{}, err
-    }
+	current, err := s.repository.GetByID(ctx, pinID)
+	if err != nil {
+		return domain.Pin{}, err
+	}
 
-    if current.CreatorID != userID {
-        return domain.Pin{}, domain.ErrPinForbidden
-    }
+	if current.CreatorID != userID {
+		return domain.Pin{}, domain.ErrPinForbidden
+	}
 
-    if err := s.repository.Delete(ctx, pinID); err != nil {
-        return domain.Pin{}, err
-    }
+	if err := s.repository.Delete(ctx, pinID); err != nil {
+		return domain.Pin{}, err
+	}
 
-    return current, nil
+	return current, nil
 }
