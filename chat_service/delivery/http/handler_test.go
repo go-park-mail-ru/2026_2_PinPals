@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,6 +21,7 @@ type transportValidationService struct {
 	lastChatID         int
 	lastLimit          int
 	lastBeforeID       int
+	deleteMessageCalls int
 }
 
 func (s *transportValidationService) CreateChat(context.Context, int, int) (domain.Chat, error) {
@@ -34,6 +36,11 @@ func (s *transportValidationService) ListChats(context.Context, int) ([]domain.C
 func (s *transportValidationService) HasAccess(context.Context, int, int) (bool, error) {
 	s.hasAccessCalls++
 	return true, nil
+}
+
+func (s *transportValidationService) DeleteMessage(context.Context, int, int, int) error {
+	s.deleteMessageCalls++
+	return nil
 }
 
 func (s *transportValidationService) ListMessages(_ context.Context, userID, chatID, limit, beforeID int) ([]domain.MessageView, error) {
@@ -263,5 +270,49 @@ func TestWebSocketRejectsInvalidChatIDBeforeAccessCheck(t *testing.T) {
 	}
 	if service.hasAccessCalls != 0 {
 		t.Fatalf("HasAccess was called %d times for invalid chat ID", service.hasAccessCalls)
+	}
+}
+
+func TestDeleteMessageReturnsNoContent(t *testing.T) {
+	service := &transportValidationService{}
+	handler := NewHandler(service, NewHub(), HandlerOptions{})
+	request := httptest.NewRequest(http.MethodDelete, "/api/v1/chats/12/messages/42", nil)
+	request.SetPathValue("chatID", "12")
+	request.SetPathValue("messageID", "42")
+
+	recorder := newAuthenticatedRecorder(t, request, http.HandlerFunc(handler.DeleteMessage))
+	if recorder.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d; body=%s", recorder.Code, http.StatusNoContent, recorder.Body.String())
+	}
+	if service.deleteMessageCalls != 1 {
+		t.Fatalf("DeleteMessage calls = %d, want 1", service.deleteMessageCalls)
+	}
+}
+
+func TestDeleteMessageRejectsInvalidPathIDs(t *testing.T) {
+	for _, ids := range [][2]string{{"nope", "42"}, {"12", "nope"}, {"12", "0"}} {
+		service := &transportValidationService{}
+		handler := NewHandler(service, NewHub(), HandlerOptions{})
+		request := httptest.NewRequest(http.MethodDelete, "/api/v1/chats/x/messages/y", nil)
+		request.SetPathValue("chatID", ids[0])
+		request.SetPathValue("messageID", ids[1])
+
+		recorder := newAuthenticatedRecorder(t, request, http.HandlerFunc(handler.DeleteMessage))
+		if recorder.Code != http.StatusBadRequest {
+			t.Fatalf("ids %v: status = %d, want %d", ids, recorder.Code, http.StatusBadRequest)
+		}
+		if service.deleteMessageCalls != 0 {
+			t.Fatalf("ids %v: DeleteMessage was called for invalid input", ids)
+		}
+	}
+}
+
+func TestMessageDeletedEventJSON(t *testing.T) {
+	payload, err := json.Marshal(MessageDeletedEvent{Type: "message_deleted", ChatID: 7, MessageID: 42})
+	if err != nil {
+		t.Fatalf("marshal event: %v", err)
+	}
+	if got, want := string(payload), `{"type":"message_deleted","chat_id":7,"message_id":42}`; got != want {
+		t.Fatalf("event = %s, want %s", got, want)
 	}
 }

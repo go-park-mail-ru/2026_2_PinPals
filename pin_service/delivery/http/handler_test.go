@@ -81,6 +81,7 @@ func (f *fakePinRepository) GetByID(
 func (f *fakePinRepository) GetWithAuthor(
 	ctx context.Context,
 	id int,
+	_ int,
 ) (domain.PinWithAuthor, error) {
 	pin, err := f.GetByID(ctx, id)
 	if err != nil {

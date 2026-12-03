@@ -15,8 +15,9 @@ import (
 type DeskRepository interface {
 	CreateDesk(context.Context, int, domain.CreateDeskInput) (domain.Desk, error)
 	ListOwn(context.Context, int) ([]domain.Desk, error)
-	ListPublic(context.Context, int, int) ([]domain.Desk, error)
+	ListPublic(context.Context, int, int, int) ([]domain.Desk, error)
 	GetDeskByID(context.Context, int) (domain.Desk, error)
+	IsSubscribed(context.Context, int, int) (bool, error)
 	GetDeskWithPins(context.Context, int) (domain.DeskWithPins, error)
 	GetFirstPins(context.Context, int, int) ([]domain.Pin, error)
 	UpdateDesk(context.Context, int, domain.UpdateDeskInput) (domain.Desk, error)
@@ -116,25 +117,34 @@ func (s *DeskService) ListOwn(ctx context.Context, userID int) ([]domain.Desk, e
 	return s.repository.ListOwn(ctx, userID)
 }
 
-func (s *DeskService) ListPublic(ctx context.Context, ownerID int, limit int) ([]domain.Desk, error) {
-	if ownerID < 1 || limit < 1 || limit > 100 {
+func (s *DeskService) ListPublic(ctx context.Context, ownerID, visitorID, limit int) ([]domain.Desk, error) {
+	if ownerID < 1 || visitorID < 0 || limit < 1 || limit > 100 {
 		return nil, domain.ErrValidation
 	}
-	return s.repository.ListPublic(ctx, ownerID, limit)
+	return s.repository.ListPublic(ctx, ownerID, visitorID, limit)
 }
 
 func (s *DeskService) getAccessibleDesk(ctx context.Context, requesterID, deskID int) (domain.Desk, error) {
-	if deskID < 1 {
+	if requesterID < 0 || deskID < 1 {
 		return domain.Desk{}, domain.ErrValidation
 	}
 	desk, err := s.repository.GetDeskByID(ctx, deskID)
 	if err != nil {
 		return domain.Desk{}, err
 	}
-	if desk.CreatorID != requesterID && desk.EntryStatus != domain.EntryStatusPublic {
-		return domain.Desk{}, domain.ErrDeskForbidden
+	if desk.CreatorID == requesterID || desk.EntryStatus == domain.EntryStatusPublic {
+		return desk, nil
 	}
-	return desk, nil
+	if desk.EntryStatus == domain.EntryStatusSubscribers && requesterID > 0 {
+		subscribed, err := s.repository.IsSubscribed(ctx, requesterID, desk.CreatorID)
+		if err != nil {
+			return domain.Desk{}, err
+		}
+		if subscribed {
+			return desk, nil
+		}
+	}
+	return domain.Desk{}, domain.ErrDeskForbidden
 }
 
 func (s *DeskService) GetWithPins(ctx context.Context, requesterID, deskID int) (domain.DeskWithPins, error) {

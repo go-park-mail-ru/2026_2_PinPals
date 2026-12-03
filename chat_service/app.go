@@ -35,6 +35,7 @@ func RegisterRoutes(cfg *config.Config, _ *slog.Logger, pool *pgxpool.Pool, mux 
 	mux.Handle("GET /api/v1/chats/{chatID}/messages", access(http.HandlerFunc(handler.ListMessages)))
 	mux.Handle("POST /api/v1/chats/{chatID}/messages", middleware.CSRF(access(http.HandlerFunc(handler.SendMessage))))
 	mux.Handle("GET /api/v1/chats/{chatID}/ws", access(http.HandlerFunc(handler.WebSocket)))
+	mux.Handle("DELETE /api/v1/chats/{chatID}/messages/{messageID}", middleware.CSRF(access(http.HandlerFunc(handler.DeleteMessage))))
 	return hub.CloseAll
 }
 

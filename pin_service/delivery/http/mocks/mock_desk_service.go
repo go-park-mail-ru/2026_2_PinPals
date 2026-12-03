@@ -130,18 +130,18 @@ func (mr *MockDeskServiceMockRecorder) ListOwn(arg0, arg1 any) *gomock.Call {
 }
 
 // ListPublic mocks base method.
-func (m *MockDeskService) ListPublic(arg0 context.Context, arg1, arg2 int) ([]domain.Desk, error) {
+func (m *MockDeskService) ListPublic(arg0 context.Context, arg1, arg2, arg3 int) ([]domain.Desk, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListPublic", arg0, arg1, arg2)
+	ret := m.ctrl.Call(m, "ListPublic", arg0, arg1, arg2, arg3)
 	ret0, _ := ret[0].([]domain.Desk)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListPublic indicates an expected call of ListPublic.
-func (mr *MockDeskServiceMockRecorder) ListPublic(arg0, arg1, arg2 any) *gomock.Call {
+func (mr *MockDeskServiceMockRecorder) ListPublic(arg0, arg1, arg2, arg3 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPublic", reflect.TypeOf((*MockDeskService)(nil).ListPublic), arg0, arg1, arg2)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPublic", reflect.TypeOf((*MockDeskService)(nil).ListPublic), arg0, arg1, arg2, arg3)
 }
 
 // RemovePin mocks base method.

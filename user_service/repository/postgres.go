@@ -32,10 +32,13 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 }
 
 const queryGetProfile = `
-	SELECT user_id, name, user_tag, birth_date, description, avatar_url, created_at
-	FROM "user"
-	WHERE user_id = $1
-	  AND deleted_at IS NULL
+	SELECT
+		u.user_id, u.name, u.user_tag,
+		u.birth_date, u.description, u.avatar_url, u.created_at,
+		(SELECT COUNT(*) FROM subscription s WHERE s.subscribee_id = u.user_id) AS followers_count
+	FROM "user" AS u
+	WHERE u.user_id = $1
+	  AND u.deleted_at IS NULL
 `
 
 const queryDeleteProfile = `
@@ -67,13 +70,45 @@ const queryDeleteSubscription = `
 const querySearchUsers = `
 	SELECT user_id, name, user_tag, birth_date, description, avatar_url, created_at
 	FROM "user"
-	WHERE user_tag_tsv @@ websearch_to_tsquery('simple', $1)
+	WHERE (user_tag ILIKE '%' || $1::text || '%' ESCAPE '\'
+	       OR name ILIKE '%' || $1::text || '%' ESCAPE '\')
 	  AND deleted_at IS NULL
 	ORDER BY
-		ts_rank(user_tag_tsv, websearch_to_tsquery('simple', $1)) DESC,
+		(user_tag ILIKE $1::text || '%' ESCAPE '\'
+		 OR name ILIKE $1::text || '%' ESCAPE '\') DESC,
 		user_id DESC
 	LIMIT $2 OFFSET $3
 `
+
+const queryGetPublicProfile = `
+	SELECT
+		u.user_id,
+		u.name,
+		u.user_tag,
+		u.birth_date,
+		u.description,
+		u.avatar_url,
+		u.created_at,
+
+		(
+			SELECT COUNT(*)
+			FROM subscription s
+			WHERE s.subscribee_id = u.user_id
+		) AS followers_count,
+
+		EXISTS (
+			SELECT 1
+			FROM subscription s
+			WHERE s.subscriber_id = $2
+			  AND s.subscribee_id = u.user_id
+		) AS is_subscribed
+
+	FROM "user" AS u
+	WHERE u.user_id = $1
+	  AND u.deleted_at IS NULL
+`
+
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 func (r *Repository) GetProfile(ctx context.Context, userID int) (*domain.User, error) {
 	user := &domain.User{}
@@ -86,6 +121,7 @@ func (r *Repository) GetProfile(ctx context.Context, userID int) (*domain.User, 
 		&user.Description,
 		&user.AvatarURL,
 		&user.CreatedAt,
+		&user.FollowersCount,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -150,7 +186,8 @@ WHERE user_id = $1
   AND deleted_at IS NULL
 RETURNING
     user_id, name, user_tag, birth_date, description,
-    avatar_url, created_at`
+    avatar_url, created_at,
+    (SELECT COUNT(*) FROM subscription s WHERE s.subscribee_id = "user".user_id)`
 
 	return query, args
 }
@@ -172,6 +209,7 @@ func (r *Repository) UpdateProfile(
 		&user.Description,
 		&user.AvatarURL,
 		&user.CreatedAt,
+		&user.FollowersCount,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -275,7 +313,7 @@ func (r *Repository) SearchUsers(
 		return nil, domain.ErrValidation
 	}
 
-	rows, err := r.pool.Query(ctx, querySearchUsers, query, limit, offset)
+	rows, err := r.pool.Query(ctx, querySearchUsers, likeEscaper.Replace(query), limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -303,4 +341,39 @@ func (r *Repository) SearchUsers(
 	}
 
 	return users, nil
+}
+
+func (r *Repository) GetPublicProfile(
+	ctx context.Context,
+	userID int,
+	viewerID int,
+) (*domain.User, error) {
+	user := &domain.User{}
+
+	err := r.pool.QueryRow(
+		ctx,
+		queryGetPublicProfile,
+		userID,
+		viewerID,
+	).Scan(
+		&user.ID,
+		&user.Name,
+		&user.UserTag,
+		&user.BirthDate,
+		&user.Description,
+		&user.AvatarURL,
+		&user.CreatedAt,
+		&user.FollowersCount,
+		&user.IsSubscribed,
+	)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrUserNotFound
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	return user, nil
 }

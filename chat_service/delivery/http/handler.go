@@ -25,6 +25,7 @@ type ChatService interface {
 	HasAccess(ctx context.Context, userID, chatID int) (bool, error)
 	ListMessages(ctx context.Context, userID, chatID, limit, beforeID int) ([]domain.MessageView, error)
 	CreateMessage(ctx context.Context, chatID, authorID int, body string, relatedTo *int) (domain.MessageView, error)
+	DeleteMessage(ctx context.Context, chatID, messageID, userID int) error
 }
 
 type HandlerOptions struct {
@@ -177,6 +178,40 @@ func (h *Handler) SendMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	h.broadcastMessage(chatID, message)
 	httpx.WriteJSON(w, http.StatusCreated, MessageResponseFromDomain(message))
+}
+
+// DeleteMessage godoc
+// @Summary Удалить своё сообщение для обоих участников чата
+// @Tags Chats
+// @Security CookieAuth
+// @Param chatID path int true "ID чата"
+// @Param messageID path int true "ID сообщения"
+// @Success 204
+// @Failure 404 {object} map[string]interface{}
+// @Router /chats/{chatID}/messages/{messageID} [delete]
+func (h *Handler) DeleteMessage(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "необходима авторизация")
+		return
+	}
+	chatID, err := pathID(r, "chatID")
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "некорректный ID чата")
+		return
+	}
+	messageID, err := pathID(r, "messageID")
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "некорректный ID сообщения")
+		return
+	}
+	if err := h.service.DeleteMessage(r.Context(), chatID, messageID, userID); err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	// The event is sent only after the deletion has been saved in the database.
+	h.broadcastMessageDeleted(chatID, messageID)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // WebSocket godoc
@@ -332,4 +367,12 @@ func pathID(r *http.Request, key string) (int, error) {
 		return 0, errors.New("invalid path id")
 	}
 	return value, nil
+}
+
+func (h *Handler) broadcastMessageDeleted(chatID, messageID int) {
+	payload, err := json.Marshal(MessageDeletedEvent{Type: "message_deleted", ChatID: chatID, MessageID: messageID})
+	if err != nil {
+		return
+	}
+	h.hub.broadcast(chatID, payload)
 }

@@ -294,13 +294,35 @@ func TestRepositoryDeskQueries(t *testing.T) {
 		if err != nil || len(own) != 1 || own[0].Name != "Own" {
 			t.Fatalf("ListOwn() = %#v, %v", own, err)
 		}
-		if _, err := repo.ListPublic(context.Background(), 7, 0); !errors.Is(err, domain.ErrValidation) {
+		if _, err := repo.ListPublic(context.Background(), 7, 0, 0); !errors.Is(err, domain.ErrValidation) {
 			t.Fatalf("invalid ListPublic limit error = %v", err)
 		}
-		mock.ExpectQuery(queryListPublicDesks).WithArgs(7, 5).WillReturnRows(deskRows(22, 7, "Public", 0))
-		public, err := repo.ListPublic(context.Background(), 7, 5)
+		mock.ExpectQuery(queryListPublicDesks).WithArgs(7, 12, 5).WillReturnRows(deskRows(22, 7, "Public", 0))
+		public, err := repo.ListPublic(context.Background(), 7, 12, 5)
 		if err != nil || len(public) != 1 || public[0].EntryStatus != domain.EntryStatusPublic {
 			t.Fatalf("ListPublic() = %#v, %v", public, err)
+		}
+		assertMockExpectations(t, mock)
+	})
+
+	t.Run("subscriber relationship query", func(t *testing.T) {
+		repo, mock := newMockRepository(t)
+		mock.ExpectQuery(queryIsDeskOwnerSubscribed).WithArgs(12, 7).
+			WillReturnRows(pgxmock.NewRows([]string{"exists"}).AddRow(true))
+		subscribed, err := repo.IsSubscribed(context.Background(), 12, 7)
+		if err != nil || !subscribed {
+			t.Fatalf("IsSubscribed() = %v, %v", subscribed, err)
+		}
+		assertMockExpectations(t, mock)
+	})
+
+	t.Run("search desks applies visitor visibility", func(t *testing.T) {
+		repo, mock := newMockRepository(t)
+		mock.ExpectQuery(querySearchDesks).WithArgs("art", 20, 0, 12).
+			WillReturnRows(deskRows(23, 7, "Art desk", domain.EntryStatusSubscribers))
+		desks, err := repo.SearchDesks(context.Background(), "art", 20, 0, 12)
+		if err != nil || len(desks) != 1 || desks[0].EntryStatus != domain.EntryStatusSubscribers {
+			t.Fatalf("SearchDesks() = %#v, %v", desks, err)
 		}
 		assertMockExpectations(t, mock)
 	})
@@ -434,28 +456,28 @@ func TestRepositoryDeskQueries(t *testing.T) {
 
 	t.Run("get pin with author success, deleted author and missing", func(t *testing.T) {
 		repo, mock := newMockRepository(t)
-		cols := []string{"pin_id", "creator_id", "image_url", "name", "description", "created_at", "user_id", "name", "user_tag", "avatar_url"}
+		cols := []string{"pin_id", "creator_id", "image_url", "name", "description", "created_at", "user_id", "name", "user_tag", "avatar_url", "followers_count", "author_is_subscribed"}
 
 		authorID, authorName, authorTag, avatar := 7, "Alice", "alice", "ava.png"
 		mock.ExpectQuery(queryGetPinWithAuthorByID).WithArgs(11).WillReturnRows(
-			pgxmock.NewRows(cols).AddRow(11, 7, "beach.jpg", "Beach", nil, testPinCreatedAt, &authorID, &authorName, &authorTag, &avatar),
+			pgxmock.NewRows(cols).AddRow(11, 7, "beach.jpg", "Beach", nil, testPinCreatedAt, &authorID, &authorName, &authorTag, &avatar, int64(4), true),
 		)
-		got, err := repo.GetWithAuthor(context.Background(), 11)
+		got, err := repo.GetWithAuthor(context.Background(), 11, 0)
 		if err != nil || got.ID != 11 || got.Author.ID != 7 || got.Author.Name != "Alice" ||
-			got.Author.UserTag != "alice" || got.Author.AvatarURL == nil || *got.Author.AvatarURL != "ava.png" {
+			got.Author.UserTag != "alice" || got.Author.AvatarURL == nil || *got.Author.AvatarURL != "ava.png" || got.Author.FollowersCount != 4 {
 			t.Fatalf("GetWithAuthor() = %+v, %v", got, err)
 		}
 
 		mock.ExpectQuery(queryGetPinWithAuthorByID).WithArgs(12).WillReturnRows(
-			pgxmock.NewRows(cols).AddRow(12, 8, "sea.jpg", "Sea", nil, testPinCreatedAt, nil, nil, nil, nil),
+			pgxmock.NewRows(cols).AddRow(12, 8, "sea.jpg", "Sea", nil, testPinCreatedAt, nil, nil, nil, nil, int64(0), false),
 		)
-		got, err = repo.GetWithAuthor(context.Background(), 12)
+		got, err = repo.GetWithAuthor(context.Background(), 12, 0)
 		if err != nil || got.ID != 12 || got.Author.ID != 0 {
 			t.Fatalf("GetWithAuthor(deleted author) = %+v, %v", got, err)
 		}
 
 		mock.ExpectQuery(queryGetPinWithAuthorByID).WithArgs(99).WillReturnError(pgx.ErrNoRows)
-		if _, err := repo.GetWithAuthor(context.Background(), 99); !errors.Is(err, domain.ErrPinNotFound) {
+		if _, err := repo.GetWithAuthor(context.Background(), 99, 0); !errors.Is(err, domain.ErrPinNotFound) {
 			t.Fatalf("GetWithAuthor(missing) error = %v", err)
 		}
 		assertMockExpectations(t, mock)

@@ -37,15 +37,36 @@ const queryListOwnDesks = `
 
 const queryListPublicDesks = `
 	SELECT
-		desk_id, creator_id, name, description,
-		avatar_img_url, entry_status,
-		created_at, updated_at, deleted_at
-	FROM desk
-	WHERE creator_id = $1
-	  AND entry_status = 0
-	  AND deleted_at IS NULL
-	ORDER BY created_at DESC, desk_id DESC
-	LIMIT $2
+		d.desk_id, d.creator_id, d.name, d.description,
+		d.avatar_img_url, d.entry_status,
+		d.created_at, d.updated_at, d.deleted_at
+	FROM desk AS d
+	WHERE d.creator_id = $1
+	  AND d.deleted_at IS NULL
+	  AND (
+	      d.entry_status = 0
+	      OR d.creator_id = $2
+	      OR (
+	          d.entry_status = 1
+	          AND EXISTS (
+	              SELECT 1
+	              FROM subscription s
+	              WHERE s.subscribee_id = d.creator_id
+	                AND s.subscriber_id = $2
+	          )
+	      )
+	  )
+	ORDER BY d.created_at DESC, d.desk_id DESC
+	LIMIT $3
+`
+
+const queryIsDeskOwnerSubscribed = `
+	SELECT EXISTS (
+		SELECT 1
+		FROM subscription
+		WHERE subscribee_id = $2
+		  AND subscriber_id = $1
+	)
 `
 
 const queryGetDeskByID = `
@@ -148,16 +169,28 @@ const queryDeskOwnedBy = `
 
 const querySearchDesks = `
 	SELECT
-		desk_id, creator_id, name, description,
-		avatar_img_url, entry_status,
-		created_at, updated_at, deleted_at
-	FROM desk
-	WHERE name_tsv @@ websearch_to_tsquery('russian', $1)
-	  AND entry_status = 0
-	  AND deleted_at IS NULL
+		d.desk_id, d.creator_id, d.name, d.description,
+		d.avatar_img_url, d.entry_status,
+		d.created_at, d.updated_at, d.deleted_at
+	FROM desk AS d
+	WHERE d.name_tsv @@ websearch_to_tsquery('russian', $1)
+	  AND d.deleted_at IS NULL
+	  AND (
+	      d.entry_status = 0
+	      OR d.creator_id = $4
+	      OR (
+	          d.entry_status = 1
+	          AND EXISTS (
+	              SELECT 1
+	              FROM subscription s
+	              WHERE s.subscribee_id = d.creator_id
+	                AND s.subscriber_id = $4
+	          )
+	      )
+	  )
 	ORDER BY
-		ts_rank(name_tsv, websearch_to_tsquery('russian', $1)) DESC,
-		desk_id DESC
+		ts_rank(d.name_tsv, websearch_to_tsquery('russian', $1)) DESC,
+		d.desk_id DESC
 	LIMIT $2 OFFSET $3
 `
 
@@ -237,20 +270,32 @@ func (r *Repository) ListOwn(
 
 func (r *Repository) ListPublic(
 	ctx context.Context,
-	requesterID int,
+	ownerID int,
+	visitorID int,
 	limit int,
 ) ([]domain.Desk, error) {
-	if limit < 1 {
+	if ownerID < 1 || visitorID < 0 || limit < 1 {
 		return nil, domain.ErrValidation
 	}
 
-	rows, err := r.pool.Query(ctx, queryListPublicDesks, requesterID, limit)
+	rows, err := r.pool.Query(ctx, queryListPublicDesks, ownerID, visitorID, limit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
 	return collectDesks(rows)
+}
+
+func (r *Repository) IsSubscribed(ctx context.Context, subscriberID, subscribeeID int) (bool, error) {
+	if subscriberID < 1 || subscribeeID < 1 {
+		return false, domain.ErrValidation
+	}
+	var subscribed bool
+	if err := r.pool.QueryRow(ctx, queryIsDeskOwnerSubscribed, subscriberID, subscribeeID).Scan(&subscribed); err != nil {
+		return false, err
+	}
+	return subscribed, nil
 }
 
 func collectDesks(rows pgx.Rows) ([]domain.Desk, error) {
@@ -461,12 +506,13 @@ func (r *Repository) SearchDesks(
 	query string,
 	limit int,
 	offset int,
+	visitorID int,
 ) ([]domain.Desk, error) {
-	if limit < 1 || offset < 0 {
+	if limit < 1 || offset < 0 || visitorID < 0 {
 		return nil, domain.ErrValidation
 	}
 
-	rows, err := r.pool.Query(ctx, querySearchDesks, query, limit, offset)
+	rows, err := r.pool.Query(ctx, querySearchDesks, query, limit, offset, visitorID)
 	if err != nil {
 		return nil, err
 	}

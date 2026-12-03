@@ -15,6 +15,7 @@ type ChatRepository interface {
 	HasAccess(ctx context.Context, userID, chatID int) (bool, error)
 	ListMessages(ctx context.Context, userID, chatID, limit, beforeID int) ([]domain.MessageView, error)
 	CreateMessage(ctx context.Context, chatID, authorID int, body string, relatedTo *int) (domain.MessageView, error)
+	DeleteMessage(ctx context.Context, chatID, messageID, userID int) error
 }
 
 type Service struct {
@@ -62,4 +63,11 @@ func (s *Service) CreateMessage(ctx context.Context, chatID, authorID int, body 
 		return domain.MessageView{}, domain.ErrValidation
 	}
 	return s.repository.CreateMessage(ctx, chatID, authorID, body, relatedTo)
+}
+
+func (s *Service) DeleteMessage(ctx context.Context, chatID, messageID, userID int) error {
+	if chatID < 1 || messageID < 1 || userID < 1 {
+		return domain.ErrValidation
+	}
+	return s.repository.DeleteMessage(ctx, chatID, messageID, userID)
 }

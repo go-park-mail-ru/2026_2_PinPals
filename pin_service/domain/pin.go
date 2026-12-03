@@ -17,10 +17,12 @@ type Pin struct {
 }
 
 type Author struct {
-	ID        int
-	Name      string
-	UserTag   string
-	AvatarURL *string
+	ID             int
+	Name           string
+	UserTag        string
+	AvatarURL      *string
+	FollowersCount int64
+	IsSubscribed   bool
 }
 
 type PinWithAuthor struct {

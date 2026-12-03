@@ -18,6 +18,7 @@ import (
 
 type UserService interface {
 	GetProfile(ctx context.Context, userID int) (*domain.User, error)
+	GetPublicProfile(ctx context.Context, userID int, viewerID int) (*domain.User, error)
 	UpdateProfile(ctx context.Context, userID int, input domain.UpdateProfileInput) (*domain.User, error)
 	DeleteProfile(ctx context.Context, userID int) error
 }
@@ -72,6 +73,39 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, UserResponseFromDomain(*user, h.options.BaseURL))
+}
+
+// GetUser godoc
+// @Summary Получить публичный профиль пользователя
+// @Tags Users
+// @Produce json
+// @Param userID path int true "Идентификатор пользователя"
+// @Success 200 {object} PublicUserResponse
+// @Failure 400 {object} map[string]interface{}
+// @Failure 404 {object} map[string]interface{}
+// @Router /users/{userID} [get]
+func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
+	userID, err := strconv.Atoi(r.PathValue("userID"))
+	if err != nil || userID < 1 {
+		httpx.WriteError(w, http.StatusBadRequest, "некорректный идентификатор пользователя")
+		return
+	}
+	viewerID, _ := middleware.UserIDFromContext(r.Context())
+
+	user, err := h.service.GetPublicProfile(
+		r.Context(),
+		userID,
+		viewerID,
+	)
+	if err != nil {
+		h.writeError(w, r, err, "не удалось получить профиль")
+		return
+	}
+	httpx.WriteJSON(
+		w,
+		http.StatusOK,
+		PublicUserResponseFromDomain(*user, h.options.BaseURL),
+	)
 }
 
 // UpdateMe godoc

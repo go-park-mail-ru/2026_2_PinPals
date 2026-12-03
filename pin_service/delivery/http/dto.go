@@ -1,15 +1,15 @@
 package http
 
 import (
-    "bytes"
-    "encoding/json"
-    "net/url"
-    "strings"
-    "time"
-    "unicode/utf8"
+	"bytes"
+	"encoding/json"
+	"net/url"
 	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
 
-    "2026_2_PinPals/pin_service/domain"
+	"2026_2_PinPals/pin_service/domain"
 	"2026_2_PinPals/pkg/images"
 )
 
@@ -24,58 +24,58 @@ func (r CreatePinRequest) ToDomain(imageName string) domain.CreatePinInput {
 }
 
 type UpdatePinRequest struct {
-    Name        *string         `json:"name,omitempty"`
-    Description json.RawMessage `json:"description,omitempty"`
+	Name        *string         `json:"name,omitempty"`
+	Description json.RawMessage `json:"description,omitempty"`
 }
 
 func (r UpdatePinRequest) ToDomain() (
-    domain.UpdatePinInput,
-    bool,
-    error,
+	domain.UpdatePinInput,
+	bool,
+	error,
 ) {
-    input := domain.UpdatePinInput{
-        Name: r.Name,
-    }
+	input := domain.UpdatePinInput{
+		Name: r.Name,
+	}
 
-    if input.Name != nil {
-        name := strings.TrimSpace(*input.Name)
+	if input.Name != nil {
+		name := strings.TrimSpace(*input.Name)
 
-        if name == "" || utf8.RuneCountInString(name) > 255 {
-            return input, false, domain.ErrValidation
-        }
+		if name == "" || utf8.RuneCountInString(name) > 255 {
+			return input, false, domain.ErrValidation
+		}
 
-        input.Name = &name
-    }
+		input.Name = &name
+	}
 
-    descriptionSet := len(r.Description) > 0
+	descriptionSet := len(r.Description) > 0
 
-    if descriptionSet {
-        raw := bytes.TrimSpace(r.Description)
+	if descriptionSet {
+		raw := bytes.TrimSpace(r.Description)
 
-        if bytes.Equal(raw, []byte("null")) {
-            input.Description = nil
-        } else {
-            var description string
+		if bytes.Equal(raw, []byte("null")) {
+			input.Description = nil
+		} else {
+			var description string
 
-            if err := json.Unmarshal(raw, &description); err != nil {
-                return input, false, domain.ErrValidation
-            }
+			if err := json.Unmarshal(raw, &description); err != nil {
+				return input, false, domain.ErrValidation
+			}
 
-            description = strings.TrimSpace(description)
+			description = strings.TrimSpace(description)
 
-            if utf8.RuneCountInString(description) > 2000 {
-                return input, false, domain.ErrValidation
-            }
+			if utf8.RuneCountInString(description) > 2000 {
+				return input, false, domain.ErrValidation
+			}
 
-            input.Description = &description
-        }
-    }
+			input.Description = &description
+		}
+	}
 
-    if input.Name == nil && !descriptionSet {
-        return input, false, domain.ErrValidation
-    }
+	if input.Name == nil && !descriptionSet {
+		return input, false, domain.ErrValidation
+	}
 
-    return input, descriptionSet, nil
+	return input, descriptionSet, nil
 }
 
 type CursorRequest struct {
@@ -106,10 +106,12 @@ func (r ListRequest) ToDomain() (int, *domain.Cursor) {
 }
 
 type AuthorResponse struct {
-	ID        int     `json:"user_id"`
-	Name      string  `json:"name"`
-	UserTag   string  `json:"user_tag"`
-	AvatarURL *string `json:"avatar_url,omitempty"`
+	ID             int     `json:"user_id"`
+	Name           string  `json:"name"`
+	UserTag        string  `json:"user_tag"`
+	AvatarURL      *string `json:"avatar_url,omitempty"`
+	FollowersCount int64   `json:"followers_count"`
+	IsSubscribed   bool    `json:"is_subscribed"`
 }
 
 type PinResponse struct {
@@ -141,9 +143,11 @@ func PinWithAuthorResponseFromDomain(p domain.PinWithAuthor, baseURL string) Pin
 		return resp
 	}
 	author := &AuthorResponse{
-		ID:      p.Author.ID,
-		Name:    p.Author.Name,
-		UserTag: p.Author.UserTag,
+		ID:             p.Author.ID,
+		Name:           p.Author.Name,
+		UserTag:        p.Author.UserTag,
+		FollowersCount: p.Author.FollowersCount,
+		IsSubscribed:   p.Author.IsSubscribed,
 	}
 	if p.Author.AvatarURL != nil {
 		avatarURL := images.PublicURL(baseURL, *p.Author.AvatarURL)

@@ -10,7 +10,7 @@ import (
 
 type SearchRepository interface {
 	SearchPins(ctx context.Context, query string, limit int, offset int) ([]domain.Pin, error)
-	SearchDesks(ctx context.Context, query string, limit int, offset int) ([]domain.Desk, error)
+	SearchDesks(ctx context.Context, query string, limit int, offset int, visitorID int) ([]domain.Desk, error)
 }
 
 type SearchService struct{ repository SearchRepository }
@@ -35,10 +35,13 @@ func (s *SearchService) SearchPins(ctx context.Context, query string, limit, off
 	return s.repository.SearchPins(ctx, query, limit, offset)
 }
 
-func (s *SearchService) SearchDesks(ctx context.Context, query string, limit, offset int) ([]domain.Desk, error) {
+func (s *SearchService) SearchDesks(ctx context.Context, query string, limit, offset, visitorID int) ([]domain.Desk, error) {
+	if visitorID < 0 {
+		return nil, domain.ErrValidation
+	}
 	query, err := normalizeSearch(query, limit, offset)
 	if err != nil {
 		return nil, err
 	}
-	return s.repository.SearchDesks(ctx, query, limit, offset)
+	return s.repository.SearchDesks(ctx, query, limit, offset, visitorID)
 }

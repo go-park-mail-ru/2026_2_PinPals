@@ -84,13 +84,14 @@ func decodeDeskNullableString(raw json.RawMessage) (*string, error) {
 }
 
 type UserResponse struct {
-	ID          int       `json:"user_id"`
-	Name        string    `json:"name"`
-	UserTag     string    `json:"user_tag"`
-	BirthDate   time.Time `json:"birth_date"`
-	Description *string   `json:"description,omitempty"`
-	AvatarURL   *string   `json:"avatar_url,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID             int       `json:"user_id"`
+	Name           string    `json:"name"`
+	UserTag        string    `json:"user_tag"`
+	BirthDate      time.Time `json:"birth_date"`
+	Description    *string   `json:"description,omitempty"`
+	AvatarURL      *string   `json:"avatar_url,omitempty"`
+	CreatedAt      time.Time `json:"created_at"`
+	FollowersCount int64     `json:"followers_count"`
 }
 
 func UserResponseFromDomain(u domain.User, baseURL string) UserResponse {
@@ -100,13 +101,45 @@ func UserResponseFromDomain(u domain.User, baseURL string) UserResponse {
 		avatarURL = &publicURL
 	}
 	return UserResponse{
-		ID:          u.ID,
-		Name:        u.Name,
-		UserTag:     u.UserTag,
-		BirthDate:   u.BirthDate,
-		Description: u.Description,
-		AvatarURL:   avatarURL,
-		CreatedAt:   u.CreatedAt,
+		ID:             u.ID,
+		Name:           u.Name,
+		UserTag:        u.UserTag,
+		BirthDate:      u.BirthDate,
+		Description:    u.Description,
+		AvatarURL:      avatarURL,
+		CreatedAt:      u.CreatedAt,
+		FollowersCount: u.FollowersCount,
+	}
+}
+
+// PublicUserResponse deliberately omits birth_date from the public profile.
+type PublicUserResponse struct {
+	ID             int       `json:"user_id"`
+	Name           string    `json:"name"`
+	UserTag        string    `json:"user_tag"`
+	Description    *string   `json:"description,omitempty"`
+	AvatarURL      *string   `json:"avatar_url,omitempty"`
+	CreatedAt      time.Time `json:"created_at"`
+	FollowersCount int64     `json:"followers_count"`
+	IsSubscribed   bool      `json:"is_subscribed"`
+}
+
+func PublicUserResponseFromDomain(u domain.User, baseURL string) PublicUserResponse {
+	avatarURL := u.AvatarURL
+	if avatarURL != nil {
+		publicURL := images.PublicURL(baseURL, *avatarURL)
+		avatarURL = &publicURL
+	}
+
+	return PublicUserResponse{
+		ID:             u.ID,
+		Name:           u.Name,
+		UserTag:        u.UserTag,
+		Description:    u.Description,
+		AvatarURL:      avatarURL,
+		CreatedAt:      u.CreatedAt,
+		FollowersCount: u.FollowersCount,
+		IsSubscribed:   u.IsSubscribed,
 	}
 }
 

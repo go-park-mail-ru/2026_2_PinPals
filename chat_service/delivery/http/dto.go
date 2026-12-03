@@ -28,6 +28,12 @@ type SendMessageRequest struct {
 	RelatedTo *int   `json:"related_to,omitempty"`
 }
 
+type MessageDeletedEvent struct {
+	Type      string `json:"type"`
+	ChatID    int    `json:"chat_id"`
+	MessageID int    `json:"message_id"`
+}
+
 func (r SendMessageRequest) Validate() error {
 	if r.Type != "" && r.Type != "message" {
 		return domain.ErrValidation
@@ -93,6 +99,7 @@ type MessageResponse struct {
 	Body       string    `json:"body"`
 	RelatedTo  *int      `json:"related_to,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 }
 
 func MessageResponseFromDomain(message domain.MessageView) MessageResponse {
@@ -105,6 +112,7 @@ func MessageResponseFromDomain(message domain.MessageView) MessageResponse {
 		Body:       message.Body,
 		RelatedTo:  message.RelatedTo,
 		CreatedAt:  message.CreatedAt,
+		DeletedAt:  message.DeletedAt,
 	}
 }
 
