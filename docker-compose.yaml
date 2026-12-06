@@ -158,8 +158,12 @@ services:
     container_name: user_service
     restart: unless-stopped
 
-    ports:
-      - "8003:8000"
+    expose:
+      - "9000"
+
+    environment:
+      GRPC_PORT: "9000"
+      APP_BASE_URL: ${APP_BASE_URL}
 
     env_file:
       - .env
@@ -239,6 +243,7 @@ services:
       AUTH_GRPC_ADDR: auth_service:9000
       PIN_GRPC_ADDR: pin_service:9000
       USER_GRPC_ADDR: user_service:9000
+      CHAT_GRPC_ADDR: chat_service:9000
 
     depends_on:
       auth_service:
@@ -246,6 +251,8 @@ services:
       pin_service:
         condition: service_started
       user_service:
+        condition: service_started
+      chat_service:
         condition: service_started
 
     networks:

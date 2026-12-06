@@ -1,0 +1,20 @@
+
+syntax = "proto3";
+
+package user.v1;
+
+option go_package = "2026_2_PinPals/gen/user/v1;userv1";
+
+import "google/protobuf/struct.proto";
+
+service UserService {
+  rpc GetMe(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc GetUser(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc UpdateMe(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc DeleteMe(google.protobuf.Struct) returns (google.protobuf.Struct);
+
+  rpc SearchUsers(google.protobuf.Struct) returns (google.protobuf.Struct);
+
+  rpc Subscribe(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc Unsubscribe(google.protobuf.Struct) returns (google.protobuf.Struct);
+}

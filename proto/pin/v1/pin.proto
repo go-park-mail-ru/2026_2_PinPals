@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package pin.v1;
+
+option go_package = "2026_2_PinPals/gen/pin/v1;pinv1";
+
+import "google/protobuf/struct.proto";
+
+service PinService {
+  rpc ListPins(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc GetPin(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc CreatePin(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc UpdatePin(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc DeletePin(google.protobuf.Struct) returns (google.protobuf.Struct);
+
+  rpc SearchPins(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc SearchDesks(google.protobuf.Struct) returns (google.protobuf.Struct);
+
+  rpc CreateDesk(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc ListOwnDesks(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc ListPublicDesks(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc GetDesk(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc GetDeskPreview(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc UpdateDesk(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc DeleteDesk(google.protobuf.Struct) returns (google.protobuf.Struct);
+
+  rpc AddPinToDesk(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc RemovePinFromDesk(google.protobuf.Struct) returns (google.protobuf.Struct);
+
+  rpc AddLike(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc RemoveLike(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc GetLikeStats(google.protobuf.Struct) returns (google.protobuf.Struct);
+
+  rpc GetImage(google.protobuf.Struct) returns (google.protobuf.Struct);
+}

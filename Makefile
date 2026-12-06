@@ -1,4 +1,4 @@
-.PHONY: help build build-auth build-pin build-user build-chat run tests fmt up down cover generate-mocks swagger swagger-auth swagger-pin swagger-user swagger-chat
+.PHONY: help build build-auth build-pin build-user build-chat run tests fmt up down cover generate-mocks swagger swagger-auth swagger-pin swagger-user swagger-chat generate-proto
 
 help:
 	@echo "Available commands:"
@@ -74,3 +74,7 @@ swagger-user:
 
 swagger-chat:
 	go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g main.go -d cmd/chat_service,chat_service -o docs/chat --parseDependency --parseInternal
+
+
+generate-proto:
+	protoc -I . --go_out=. --go_opt=module=2026_2_PinPals --go-grpc_out=. --go-grpc_opt=module=2026_2_PinPals proto/auth/v1/auth.proto proto/user/v1/user.proto proto/pin/v1/pin.proto proto/chat/v1/chat.proto

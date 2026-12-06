@@ -11,9 +11,16 @@ import (
 	"syscall"
 	"time"
 
-	"2026_2_PinPals/pkg/grpcbridge"
+	authv1 "2026_2_PinPals/gen/auth/v1"
+	chatv1 "2026_2_PinPals/gen/chat/v1"
+	pinv1 "2026_2_PinPals/gen/pin/v1"
+	userv1 "2026_2_PinPals/gen/user/v1"
+
 	"2026_2_PinPals/pkg/middleware"
 	"2026_2_PinPals/pkg/server"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 func Run(ctx context.Context) error {
@@ -28,64 +35,99 @@ func Run(ctx context.Context) error {
 		),
 	)
 
-	// Подключаемся к внутренним сервисам.
-	authConn, err := grpcbridge.Dial(ctx, cfg.authGRPCAddr)
+	// Подключение к Auth Service.
+	authConn, err := dialService(cfg.authGRPCAddr)
 	if err != nil {
-		return fmt.Errorf("connect to auth service: %w", err)
+		return fmt.Errorf(
+			"connect to auth service: %w",
+			err,
+		)
 	}
 	defer authConn.Close()
 
-	pinConn, err := grpcbridge.Dial(ctx, cfg.pinGRPCAddr)
+	// Подключение к Pin Service.
+	pinConn, err := dialService(cfg.pinGRPCAddr)
 	if err != nil {
-		return fmt.Errorf("connect to pin service: %w", err)
+		return fmt.Errorf(
+			"connect to pin service: %w",
+			err,
+		)
 	}
 	defer pinConn.Close()
 
-	userConn, err := grpcbridge.Dial(ctx, cfg.userGRPCAddr)
+	// Подключение к User Service.
+	userConn, err := dialService(cfg.userGRPCAddr)
 	if err != nil {
-		return fmt.Errorf("connect to user service: %w", err)
+		return fmt.Errorf(
+			"connect to user service: %w",
+			err,
+		)
 	}
 	defer userConn.Close()
 
-	// Создаём HTTP-обработчик Gateway.
+	// Подключение к Chat Service.
+	chatConn, err := dialService(cfg.chatGRPCAddr)
+	if err != nil {
+		return fmt.Errorf(
+			"connect to chat service: %w",
+			err,
+		)
+	}
+	defer chatConn.Close()
+
+	// Создаём типизированные gRPC-клиенты.
 	handler := NewHandler(
-		grpcbridge.NewClient(authConn),
-		grpcbridge.NewClient(pinConn),
-		grpcbridge.NewClient(userConn),
+		authv1.NewAuthServiceClient(authConn),
+		pinv1.NewPinServiceClient(pinConn),
+		userv1.NewUserServiceClient(userConn),
+		chatv1.NewChatServiceClient(chatConn),
+		cfg,
 	)
 
-	// Применяем middleware к HTTP-обработчику.
 	var httpHandler http.Handler = handler
 
+	// HTTP middleware остаются только на gateway.
 	httpHandler = middleware.CORS(
 		cfg.allowedOrigins,
 	)(httpHandler)
 
-	httpHandler = middleware.SecurityHeaders(httpHandler)
+	httpHandler = middleware.SecurityHeaders(
+		httpHandler,
+	)
 
-	httpHandler = middleware.RequestLogger(logger)(httpHandler)
+	httpHandler = middleware.RequestLogger(
+		logger,
+	)(httpHandler)
 
-	// Создаём HTTP-сервер.
 	httpServer := server.New(
 		":"+cfg.port,
 		httpHandler,
 	)
+
+	// RPC могут выполняться до 30 секунд.
+	httpServer.WriteTimeout = 35 * time.Second
 
 	shutdownCtx, stop := signal.NotifyContext(
 		ctx,
 		os.Interrupt,
 		syscall.SIGTERM,
 	)
+
 	defer stop()
 
 	errCh := make(chan error, 1)
 
 	go func() {
-		logger.Info("gateway started", "port", cfg.port)
+		logger.Info(
+			"gateway started",
+			"port",
+			cfg.port,
+		)
 
 		err := httpServer.ListenAndServe()
 
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err != nil &&
+			!errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 			return
 		}
@@ -100,20 +142,38 @@ func Run(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+
 		return nil
 	}
 
-	shutdownRequestCtx, cancel := context.WithTimeout(
+	shutdownCtxHTTP, cancel := context.WithTimeout(
 		context.Background(),
 		10*time.Second,
 	)
+
 	defer cancel()
 
-	if err := httpServer.Shutdown(shutdownRequestCtx); err != nil {
-		return fmt.Errorf("shutdown gateway: %w", err)
+	if err := httpServer.Shutdown(shutdownCtxHTTP); err != nil {
+		return fmt.Errorf(
+			"shutdown gateway: %w",
+			err,
+		)
 	}
 
 	logger.Info("gateway stopped")
 
 	return nil
+}
+
+func dialService(address string) (*grpc.ClientConn, error) {
+	return grpc.NewClient(
+		address,
+		grpc.WithTransportCredentials(
+			insecure.NewCredentials(),
+		),
+		grpc.WithDefaultCallOptions(
+			grpc.MaxCallSendMsgSize(16<<20),
+			grpc.MaxCallRecvMsgSize(16<<20),
+		),
+	)
 }

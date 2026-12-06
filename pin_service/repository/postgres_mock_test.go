@@ -459,7 +459,7 @@ func TestRepositoryDeskQueries(t *testing.T) {
 		cols := []string{"pin_id", "creator_id", "image_url", "name", "description", "created_at", "user_id", "name", "user_tag", "avatar_url", "followers_count", "author_is_subscribed"}
 
 		authorID, authorName, authorTag, avatar := 7, "Alice", "alice", "ava.png"
-		mock.ExpectQuery(queryGetPinWithAuthorByID).WithArgs(11).WillReturnRows(
+		mock.ExpectQuery(queryGetPinWithAuthorByID).WithArgs(11, 0).WillReturnRows(
 			pgxmock.NewRows(cols).AddRow(11, 7, "beach.jpg", "Beach", nil, testPinCreatedAt, &authorID, &authorName, &authorTag, &avatar, int64(4), true),
 		)
 		got, err := repo.GetWithAuthor(context.Background(), 11, 0)
@@ -468,7 +468,7 @@ func TestRepositoryDeskQueries(t *testing.T) {
 			t.Fatalf("GetWithAuthor() = %+v, %v", got, err)
 		}
 
-		mock.ExpectQuery(queryGetPinWithAuthorByID).WithArgs(12).WillReturnRows(
+		mock.ExpectQuery(queryGetPinWithAuthorByID).WithArgs(12, 0).WillReturnRows(
 			pgxmock.NewRows(cols).AddRow(12, 8, "sea.jpg", "Sea", nil, testPinCreatedAt, nil, nil, nil, nil, int64(0), false),
 		)
 		got, err = repo.GetWithAuthor(context.Background(), 12, 0)
@@ -476,7 +476,7 @@ func TestRepositoryDeskQueries(t *testing.T) {
 			t.Fatalf("GetWithAuthor(deleted author) = %+v, %v", got, err)
 		}
 
-		mock.ExpectQuery(queryGetPinWithAuthorByID).WithArgs(99).WillReturnError(pgx.ErrNoRows)
+		mock.ExpectQuery(queryGetPinWithAuthorByID).WithArgs(99, 0).WillReturnError(pgx.ErrNoRows)
 		if _, err := repo.GetWithAuthor(context.Background(), 99, 0); !errors.Is(err, domain.ErrPinNotFound) {
 			t.Fatalf("GetWithAuthor(missing) error = %v", err)
 		}

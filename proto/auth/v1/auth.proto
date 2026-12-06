@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package auth.v1;
+
+option go_package = "2026_2_PinPals/gen/auth/v1;authv1";
+
+import "google/protobuf/struct.proto";
+
+service AuthService {
+  rpc Register(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc Login(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc Logout(google.protobuf.Struct) returns (google.protobuf.Struct);
+}
