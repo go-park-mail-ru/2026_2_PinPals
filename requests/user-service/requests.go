@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"2026_2_PinPals/internal/validate"
 )
 
 var (
@@ -79,6 +81,12 @@ func (r *Repository) UpdateProfile(
 	userID int,
 	input UpdateProfileInput,
 ) (User, error) {
+	if (input.Name != nil && !validate.Name(*input.Name, 100)) ||
+		(input.UserTag != nil && !validate.UserTag(*input.UserTag)) ||
+		(input.Description != nil && !validate.Text(*input.Description, 0, 500)) ||
+		(input.AvatarURL != nil && !validate.HTTPURL(*input.AvatarURL, 2048)) {
+		return User{}, ErrInvalidInput
+	}
 	var user User
 
 	err := r.pool.QueryRow(
