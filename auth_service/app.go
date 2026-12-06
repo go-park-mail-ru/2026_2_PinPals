@@ -3,37 +3,56 @@ package auth_service
 import (
 	"context"
 	"log/slog"
-	"net/http"
-	"strings"
 	"time"
 
-	httphandler "2026_2_PinPals/auth_service/delivery/http"
+	grpcdelivery "2026_2_PinPals/auth_service/delivery/grpc"
 	"2026_2_PinPals/auth_service/repository"
 	"2026_2_PinPals/auth_service/usecase"
+
+	authv1 "2026_2_PinPals/gen/auth/v1"
+
 	"2026_2_PinPals/pkg/config"
 	"2026_2_PinPals/pkg/middleware"
 	"2026_2_PinPals/pkg/server"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/grpc"
 )
 
-func RegisterRoutes(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, mux *http.ServeMux) func() {
-	tokenManager := middleware.NewTokenManager(
+func RegisterGRPC(
+	cfg *config.Config,
+	logger *slog.Logger,
+	pool *pgxpool.Pool,
+	registrar grpc.ServiceRegistrar,
+) func() {
+	tokens := middleware.NewTokenManager(
 		[]byte(cfg.Auth.JWTSecret),
 		int64(cfg.Auth.TokenTTL/time.Second),
-		middleware.WithRevocationStore(middleware.NewPostgresTokenStore(pool)),
+		middleware.WithRevocationStore(
+			middleware.NewPostgresTokenStore(pool),
+		),
 	)
 
 	authRepository := repository.NewRepository(pool)
-	authService := usecase.NewService(authRepository)
-	authHandler := httphandler.NewHandler(authService, tokenManager.Issue, httphandler.HandlerOptions{TokenRevoker: tokenManager, TokenTTL: cfg.Auth.TokenTTL, SecureCookies: strings.HasPrefix(cfg.App.BaseURL, "https://"), BaseURL: cfg.App.BaseURL})
 
-	mux.HandleFunc("POST /api/v1/auth/register", authHandler.Register)
-	mux.HandleFunc("POST /api/v1/auth/login", authHandler.Login)
-	mux.Handle("POST /api/v1/auth/logout", middleware.CSRF(middleware.Access(tokenManager)(http.HandlerFunc(authHandler.Logout))))
+	authService := usecase.NewService(authRepository)
+
+	authv1.RegisterAuthServiceServer(
+		registrar,
+		grpcdelivery.NewServer(
+			authService,
+			tokens,
+			cfg.App.BaseURL,
+			logger,
+		),
+	)
+
 	return nil
 }
 
 func Run(ctx context.Context) error {
-	return server.RunGRPC(ctx, RegisterRoutes)
+	return server.RunGRPC(
+		ctx,
+		RegisterGRPC,
+	)
 }

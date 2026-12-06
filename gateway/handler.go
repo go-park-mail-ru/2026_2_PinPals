@@ -1,173 +1,80 @@
 package gateway
 
 import (
-	"context"
-	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
-	"2026_2_PinPals/pkg/grpcbridge"
-
-	proxyv1 "2026_2_PinPals/gen/proxy/v1"
+	authv1 "2026_2_PinPals/gen/auth/v1"
+	chatv1 "2026_2_PinPals/gen/chat/v1"
+	pinv1 "2026_2_PinPals/gen/pin/v1"
+	userv1 "2026_2_PinPals/gen/user/v1"
 )
 
 type Handler struct {
-	auth proxyv1.HTTPProxyClient
-	pin  proxyv1.HTTPProxyClient
-	user proxyv1.HTTPProxyClient
+	auth authv1.AuthServiceClient
+	pin  pinv1.PinServiceClient
+	user userv1.UserServiceClient
+	chat chatv1.ChatServiceClient
+	cfg  appConfig
+
+	rpcTimeout time.Duration
+	logger     *slog.Logger
 }
 
 func NewHandler(
-	auth proxyv1.HTTPProxyClient,
-	pin proxyv1.HTTPProxyClient,
-	user proxyv1.HTTPProxyClient,
+	auth authv1.AuthServiceClient,
+	pin pinv1.PinServiceClient,
+	user userv1.UserServiceClient,
+	chat chatv1.ChatServiceClient,
+	cfg appConfig,
 ) *Handler {
 	return &Handler{
-		auth: auth,
-		pin:  pin,
-		user: user,
+		auth:       auth,
+		pin:        pin,
+		user:       user,
+		chat:       chat,
+		cfg:        cfg,
+		rpcTimeout: 30 * time.Second,
+		logger:     slog.Default(),
 	}
 }
 
-func (h *Handler) ServeHTTP(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/healthz" {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"status":"ok"}`))
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 		return
 	}
 
-	client := h.route(r.URL.Path)
-
-	if client == nil {
-		http.Error(
-			w,
-			"service not found",
-			http.StatusNotFound,
-		)
-		return
-	}
-
-	r.Body = http.MaxBytesReader(
-		w,
-		r.Body,
-		grpcbridge.MaxBodySize,
-	)
-
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(
-			w,
-			"invalid request body",
-			http.StatusRequestEntityTooLarge,
-		)
-		return
-	}
-
-	req := &proxyv1.HTTPRequest{
-		Method:   r.Method,
-		Path:     r.URL.Path,
-		RawQuery: r.URL.RawQuery,
-		Body:     body,
-	}
-
-	for name, values := range r.Header {
-		if isHopByHop(name) {
-			continue
+	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+	if len(parts) < 3 || parts[0] != "api" || parts[1] != "v1" {
+		if strings.HasPrefix(r.URL.Path, "/images/") {
+			h.handleImage(w, r, strings.TrimPrefix(r.URL.Path, "/images/"))
+			return
 		}
-
-		for _, value := range values {
-			req.Headers = append(
-				req.Headers,
-				&proxyv1.HTTPHeader{
-					Name:  name,
-					Value: value,
-				},
-			)
-		}
-	}
-
-	ctx, cancel := context.WithTimeout(
-		r.Context(),
-		30*time.Second,
-	)
-	defer cancel()
-
-	resp, err := client.Forward(ctx, req)
-	if err != nil {
-		http.Error(
-			w,
-			"upstream service unavailable",
-			http.StatusBadGateway,
-		)
+		writeError(w, http.StatusNotFound, "маршрут не найден")
 		return
 	}
 
-	if resp.StatusCode < 100 || resp.StatusCode > 599 {
-		http.Error(
-			w,
-			"invalid upstream response",
-			http.StatusBadGateway,
-		)
-		return
-	}
-
-	for _, header := range resp.Headers {
-		if header == nil || isHopByHop(header.Name) {
-			continue
+	switch parts[2] {
+	case "auth":
+		h.handleAuth(w, r, parts)
+	case "users":
+		// Публичные доски относятся к pin-service.
+		// Этот маршрут проверяем до общего /users/{userID}.
+		if len(parts) == 5 && parts[4] == "desks" {
+			h.handlePublicDesks(w, r, parts[3])
+			return
 		}
-
-		w.Header().Add(
-			header.Name,
-			header.Value,
-		)
-	}
-
-	w.WriteHeader(int(resp.StatusCode))
-
-	_, _ = w.Write(resp.Body)
-}
-
-func (h *Handler) route(
-	path string,
-) proxyv1.HTTPProxyClient {
-
-	switch {
-	case strings.HasPrefix(
-		path,
-		"/api/v1/auth/",
-	):
-		return h.auth
-
-	case path == "/api/v1/users" ||
-		strings.HasPrefix(path, "/api/v1/users/"):
-		return h.user
-
-	case strings.HasPrefix(path, "/api/v1/pins/"),
-		strings.HasPrefix(path, "/api/v1/desks/"),
-		strings.HasPrefix(path, "/images/"):
-		return h.pin
-
+		h.handleUsers(w, r, parts)
+	case "pins":
+		h.handlePins(w, r, parts)
+	case "desks":
+		h.handleDesks(w, r, parts)
+	case "chats":
+		h.handleChats(w, r, parts)
 	default:
-		return nil
-	}
-}
-
-func isHopByHop(name string) bool {
-	switch strings.ToLower(name) {
-	case "connection",
-		"keep-alive",
-		"proxy-authenticate",
-		"proxy-authorization",
-		"te",
-		"trailer",
-		"transfer-encoding",
-		"upgrade":
-		return true
-	default:
-		return false
+		writeError(w, http.StatusNotFound, "сервис не найден")
 	}
 }

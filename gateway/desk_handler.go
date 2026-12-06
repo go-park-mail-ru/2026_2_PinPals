@@ -1,0 +1,327 @@
+package gateway
+
+import (
+	"context"
+	"net/http"
+
+	"google.golang.org/protobuf/types/known/structpb"
+)
+
+func (h *Handler) handleDesks(w http.ResponseWriter, r *http.Request, parts []string) {
+	if len(parts) == 3 {
+		if r.Method != http.MethodPost {
+			methodNotAllowed(w)
+			return
+		}
+
+		h.createDesk(w, r)
+		return
+	}
+
+	if len(parts) == 4 && parts[3] == "me" {
+		if r.Method != http.MethodGet {
+			methodNotAllowed(w)
+			return
+		}
+
+		response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
+			return h.pin.ListOwnDesks(ctx, emptyPayload())
+		})
+
+		if ok {
+			writeRPCJSON(w, http.StatusOK, response)
+		}
+		return
+	}
+
+	if len(parts) == 4 && parts[3] == "search" {
+		if r.Method != http.MethodGet {
+			methodNotAllowed(w)
+			return
+		}
+
+		query, ok := parseSearchQuery(r)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "invalid search parameters")
+			return
+		}
+
+		payload, _ := newPayload(query)
+
+		response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
+			return h.pin.SearchDesks(ctx, payload)
+		})
+
+		if ok {
+			writeRPCJSON(w, http.StatusOK, response)
+		}
+		return
+	}
+
+	if len(parts) == 4 {
+		deskID, valid := parseID(parts[3])
+		if !valid {
+			writeError(w, http.StatusBadRequest, "некорректный идентификатор доски")
+			return
+		}
+
+		payload, _ := newPayload(map[string]any{
+			"desk_id": deskID,
+		})
+
+		switch r.Method {
+		case http.MethodGet:
+			response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
+				return h.pin.GetDesk(ctx, payload)
+			})
+
+			if ok {
+				writeRPCJSON(w, http.StatusOK, response)
+			}
+
+		case http.MethodPatch:
+			h.updateDesk(w, r, deskID)
+
+		case http.MethodDelete:
+			_, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
+				return h.pin.DeleteDesk(ctx, payload)
+			})
+
+			if ok {
+				w.WriteHeader(http.StatusNoContent)
+			}
+
+		default:
+			methodNotAllowed(w)
+		}
+		return
+	}
+
+	if len(parts) == 6 && parts[4] == "pins" && parts[5] == "preview" {
+		deskID, valid := parseID(parts[3])
+		if !valid {
+			writeError(w, http.StatusBadRequest, "некорректный идентификатор доски")
+			return
+		}
+
+		if r.Method != http.MethodGet {
+			methodNotAllowed(w)
+			return
+		}
+
+		payload, _ := newPayload(map[string]any{
+			"desk_id": deskID,
+		})
+
+		response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
+			return h.pin.GetDeskPreview(ctx, payload)
+		})
+
+		if ok {
+			writeRPCJSON(w, http.StatusOK, response)
+		}
+		return
+	}
+
+	if len(parts) == 6 && parts[4] == "pins" {
+		deskID, deskOK := parseID(parts[3])
+		pinID, pinOK := parseID(parts[5])
+
+		if !deskOK || !pinOK {
+			writeError(w, http.StatusBadRequest, "некорректные идентификаторы доски и пина")
+			return
+		}
+
+		payload, _ := newPayload(map[string]any{
+			"desk_id": deskID,
+			"pin_id":  pinID,
+		})
+
+		var call func(context.Context, *structpb.Struct) (*structpb.Struct, error)
+
+		if r.Method == http.MethodPost {
+			call = func(ctx context.Context, payload *structpb.Struct) (*structpb.Struct, error) {
+				return h.pin.AddPinToDesk(ctx, payload)
+			}
+		} else if r.Method == http.MethodDelete {
+			call = func(ctx context.Context, payload *structpb.Struct) (*structpb.Struct, error) {
+				return h.pin.RemovePinFromDesk(ctx, payload)
+			}
+		} else {
+			methodNotAllowed(w)
+			return
+		}
+
+		_, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
+			return call(ctx, payload)
+		})
+
+		if ok {
+			w.WriteHeader(http.StatusNoContent)
+		}
+		return
+	}
+
+	writeError(w, http.StatusNotFound, "маршрут не найден")
+}
+
+func (h *Handler) createDesk(w http.ResponseWriter, r *http.Request) {
+	mediaType, ok := parseRequestMediaType(w, r)
+	if !ok {
+		return
+	}
+
+	var body map[string]any
+
+	if mediaType == "application/json" {
+		body, ok = readJSONMap(w, r)
+		if !ok {
+			return
+		}
+	} else {
+		values, files, parsed := readMultipart(
+			w,
+			r,
+			map[string]bool{
+				"name":         true,
+				"description":  true,
+				"entry_status": true,
+			},
+			map[string]bool{
+				"avatar": true,
+			},
+			"",
+		)
+
+		if !parsed {
+			return
+		}
+
+		defer multipartDone(r)
+
+		body = make(map[string]any, len(values)+1)
+
+		setFormText(body, values, "name")
+		setFormText(body, values, "description")
+
+		if raw, exists := values["entry_status"]; exists {
+			statusValue, valid := parseFormInt(w, raw, "entry_status", 16)
+			if !valid {
+				return
+			}
+			body["entry_status"] = statusValue
+		}
+
+		if files["avatar"] != nil {
+			fileData, valid := readFileBase64(w, files["avatar"])
+			if !valid {
+				return
+			}
+			body["file_data"] = fileData
+		}
+	}
+
+	payload, err := newPayload(body)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Некорректные данные доски")
+		return
+	}
+
+	response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
+		return h.pin.CreateDesk(ctx, payload)
+	})
+
+	if ok {
+		writeRPCJSON(w, http.StatusCreated, response)
+	}
+}
+
+func (h *Handler) updateDesk(w http.ResponseWriter, r *http.Request, deskID int) {
+	mediaType, ok := parseRequestMediaType(w, r)
+	if !ok {
+		return
+	}
+
+	var body map[string]any
+
+	if mediaType == "application/json" {
+		body, ok = readJSONMap(w, r)
+		if !ok {
+			return
+		}
+	} else {
+		values, files, parsed := readMultipart(
+			w,
+			r,
+			map[string]bool{
+				"name":          true,
+				"description":   true,
+				"entry_status":  true,
+				"remove_avatar": true,
+			},
+			map[string]bool{
+				"avatar": true,
+			},
+			"",
+		)
+
+		if !parsed {
+			return
+		}
+
+		defer multipartDone(r)
+
+		body = make(map[string]any, len(values)+2)
+
+		for _, field := range []string{"name", "description"} {
+			setFormText(body, values, field)
+		}
+
+		if raw, exists := values["entry_status"]; exists {
+			statusValue, valid := parseFormInt(w, raw, "entry_status", 16)
+			if !valid {
+				return
+			}
+			body["entry_status"] = statusValue
+		}
+
+		if raw, exists := values["remove_avatar"]; exists {
+			remove, valid := parseBoolField(raw)
+			if !valid {
+				writeError(w, http.StatusBadRequest, "Некорректное значение remove_avatar")
+				return
+			}
+			body["remove_avatar"] = remove
+		}
+
+		if files["avatar"] != nil {
+			if body["remove_avatar"] == true {
+				writeError(w, http.StatusBadRequest, "Нельзя одновременно загрузить и удалить аватар")
+				return
+			}
+
+			fileData, valid := readFileBase64(w, files["avatar"])
+			if !valid {
+				return
+			}
+
+			body["file_data"] = fileData
+		}
+	}
+
+	body["desk_id"] = deskID
+
+	payload, err := newPayload(body)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Некорректные данные доски")
+		return
+	}
+
+	response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
+		return h.pin.UpdateDesk(ctx, payload)
+	})
+
+	if ok {
+		writeRPCJSON(w, http.StatusOK, response)
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"2026_2_PinPals/pkg/httpx"
+
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -125,6 +126,39 @@ func (tm *TokenManager) rejected(ctx context.Context, claims *Claims) bool {
 	return false
 }
 
+// Authenticate проверяет JWT, его срок действия,
+// отзыв токена и состояние пользователя.
+func (tm *TokenManager) Authenticate(
+	ctx context.Context,
+	tokenString string,
+) (int, error) {
+	if strings.TrimSpace(tokenString) == "" {
+		return 0, errors.New("missing token")
+	}
+
+	claims, err := tm.parse(strings.TrimSpace(tokenString))
+	if err != nil {
+		return 0, errors.New("invalid token")
+	}
+
+	if tm.rejected(ctx, claims) {
+		return 0, errors.New("revoked or invalid token")
+	}
+
+	return claims.UserID, nil
+}
+
+// ValidCSRF проверяет double-submit CSRF-токены
+// с использованием constant-time сравнения.
+func ValidCSRF(cookieValue, headerValue string) bool {
+	return cookieValue != "" &&
+		len(headerValue) == len(cookieValue) &&
+		subtle.ConstantTimeCompare(
+			[]byte(headerValue),
+			[]byte(cookieValue),
+		) == 1
+}
+
 func (tm *TokenManager) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tokenString := TokenFromRequest(r)
@@ -146,32 +180,35 @@ func (tm *TokenManager) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-
 func (tm *TokenManager) OptionalMiddleware(next http.Handler) http.Handler {
-    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-        tokenString := TokenFromRequest(r)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tokenString := TokenFromRequest(r)
 
-        // Пользователь не авторизован.
-        // Разрешаем публичный доступ.
-        if tokenString == "" {
-            next.ServeHTTP(w, r)
-            return
-        }
+		if tokenString == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
 
-        claims, err := tm.parse(tokenString)
-        if err != nil {
-            next.ServeHTTP(w, r)
-            return
-        }
+		claims, err := tm.parse(tokenString)
 
-        if tm.rejected(r.Context(), claims) {
-            next.ServeHTTP(w, r)
-            return
-        }
-        ctx := context.WithValue(r.Context(), userIDKey, claims.UserID)
+		if err != nil {
+			next.ServeHTTP(w, r)
+			return
+		}
 
-        next.ServeHTTP(w, r.WithContext(ctx))
-    })
+		if tm.rejected(r.Context(), claims) {
+			writeUnauthorized(w)
+			return
+		}
+
+		ctx := context.WithValue(
+			r.Context(),
+			userIDKey,
+			claims.UserID,
+		)
+
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 // Revoke отзывает JWT на сервере; сама очистка cookie не заменяет этот вызов.

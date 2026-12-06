@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package chat.v1;
+
+option go_package = "2026_2_PinPals/gen/chat/v1;chatv1";
+
+import "google/protobuf/struct.proto";
+
+service ChatService {
+  rpc HasAccess(google.protobuf.Struct) returns (google.protobuf.Struct);
+
+  rpc CreateChat(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc ListChats(google.protobuf.Struct) returns (google.protobuf.Struct);
+
+  rpc ListMessages(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc SendMessage(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc DeleteMessage(google.protobuf.Struct) returns (google.protobuf.Struct);
+
+  rpc Connect(stream google.protobuf.Struct)
+      returns (stream google.protobuf.Struct);
+}
