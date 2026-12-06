@@ -1,6 +1,7 @@
 package pinservice
 
 import (
+	"2026_2_PinPals/internal/validate"
 	"context"
 	"errors"
 	"strings"
@@ -9,6 +10,16 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const (
+	maxPinNameLen      = 100
+	maxDescriptionLen  = 1000
+	maxImageURLLen     = 2048
+	maxTagLen          = 50
+	maxTagsPerPin      = 10
+	maxListLimit       = 100
+	maxSearchPrefixLen = 50
 )
 
 var (
@@ -126,7 +137,7 @@ const queryGetPinByID = `
 const querySearchTags = `
 	SELECT tag_id, name
 	FROM tag
-	WHERE lower(name) LIKE lower($1) || '%'
+	WHERE lower(name) LIKE lower($1) || '%' ESCAPE '\'
 	ORDER BY lower(name), tag_id
 	LIMIT $2
 `
@@ -173,14 +184,28 @@ const queryAddLike = `
 	RETURNING pin_like_id
 `
 
+func validateCreateInput(in CreatePinInput) error {
+	if !validate.Name(in.Name, maxPinNameLen) ||
+		!validate.HTTPURL(in.ImageURL, maxImageURLLen) ||
+		(in.Description != nil && !validate.Text(*in.Description, 0, maxDescriptionLen)) ||
+		len(in.Tags) > maxTagsPerPin {
+		return ErrInvalidInput
+	}
+	for _, tag := range in.Tags {
+		if tag = strings.TrimSpace(tag); tag != "" && !validate.Text(tag, 1, maxTagLen) {
+			return ErrInvalidInput
+		}
+	}
+	return nil
+}
+
 func (r *Repository) Create(
 	ctx context.Context,
 	creatorID int,
 	input CreatePinInput,
 ) (Pin, error) {
-	if strings.TrimSpace(input.Name) == "" ||
-		strings.TrimSpace(input.ImageURL) == "" {
-		return Pin{}, ErrInvalidInput
+	if err := validateCreateInput(input); err != nil {
+		return Pin{}, err
 	}
 
 	tx, err := r.pool.Begin(ctx)
@@ -253,6 +278,10 @@ func (r *Repository) Update(
 	input UpdatePinInput,
 	descriptionSet bool,
 ) (Pin, error) {
+	if (input.Name != nil && !validate.Name(*input.Name, maxPinNameLen)) ||
+		(input.Description != nil && !validate.Text(*input.Description, 0, maxDescriptionLen)) {
+		return Pin{}, ErrInvalidInput
+	}
 	var pin Pin
 
 	err := r.pool.QueryRow(
@@ -297,7 +326,7 @@ func (r *Repository) List(
 	limit int,
 	cursor *Cursor,
 ) ([]Pin, bool, error) {
-	if limit < 1 {
+	if limit < 1 || limit > maxListLimit {
 		return nil, false, ErrInvalidLimit
 	}
 
@@ -383,11 +412,14 @@ func (r *Repository) SearchTags(
 	prefix string,
 	limit int,
 ) ([]Tag, error) {
-	if limit < 1 {
+	if limit < 1 || limit > maxListLimit {
 		return nil, ErrInvalidLimit
 	}
+	if !validate.Text(prefix, 1, maxSearchPrefixLen) {
+		return nil, ErrInvalidInput
+	}
 
-	rows, err := r.pool.Query(ctx, querySearchTags, prefix, limit)
+	rows, err := r.pool.Query(ctx, querySearchTags, validate.EscapeLike(prefix), limit)
 	if err != nil {
 		return nil, err
 	}

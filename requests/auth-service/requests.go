@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"2026_2_PinPals/internal/validate"
 )
 
 type RegisterInput struct {
@@ -31,6 +33,7 @@ type User struct {
 }
 
 var (
+	ErrInvalidInput  = errors.New("invalid input")
 	ErrUserTagExists = errors.New("user tag already exists")
 	ErrUserNotFound  = errors.New("user not found")
 )
@@ -106,6 +109,13 @@ func (r *Repository) CreateUser(
 	ctx context.Context,
 	input RegisterInput,
 	passwordHash string,) (User, error) {
+	if !validate.Name(input.Name, 100) ||
+		!validate.UserTag(input.UserTag) ||
+		input.BirthDate.After(time.Now()) ||
+		(input.Description != nil && !validate.Text(*input.Description, 0, 500)) ||
+		(input.AvatarURL != nil && !validate.HTTPURL(*input.AvatarURL, 2048)) {
+		return User{}, ErrInvalidInput
+	}
 	var result User
 
 	err := r.pool.QueryRow(
@@ -141,6 +151,9 @@ func (r *Repository) CreateUser(
 func (r *Repository) GetUserWithPasswordHash(
 	ctx context.Context,
 	userTag string,) (User, string, error) {
+	if !validate.UserTag(userTag) {
+		return User{}, "", ErrUserNotFound
+	}
 	var user User
 	var passwordHash string
 

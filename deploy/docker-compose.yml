@@ -1,0 +1,93 @@
+name: pinpals
+
+services:
+  # одноразовый контейнер: даёт пользователю postgres (uid 999) право писать логи в том
+  pg-logs-init:
+    image: busybox:1.36
+    command: chown -R 999:999 /logs
+    volumes:
+      - pg_logs:/logs
+
+  postgres:
+    image: postgres:17
+    depends_on:
+      pg-logs-init:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: pinpals
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    command: ["postgres", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
+    ports:
+      - "127.0.0.1:5432:5432"     # только localhost виртуалки, не весь мир
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - pg_logs:/var/log/postgresql
+      - ./postgres/conf.d:/etc/postgresql/conf.d:ro
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pinpals"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [pinpals]
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: pinpals
+      DB_USER: pin_svc
+      DB_PASSWORD: ${PIN_SVC_PASSWORD}
+      DB_MAX_CONNS: "10"
+      DB_MIN_CONNS: "2"
+      DEBUG_ENDPOINTS: "1"        # только на стенде
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [pinpals]
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    ports:
+      - "127.0.0.1:8081:8080"
+    networks: [pinpals]
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks: [pinpals]
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+    volumes:
+      - ./monitoring/grafana/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [pinpals]
+
+volumes:
+  pg_data:
+  pg_logs:
+
+networks:
+  pinpals:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16    # тот же адрес, что в pg_hba.conf
