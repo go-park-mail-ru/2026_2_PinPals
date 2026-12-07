@@ -4,18 +4,117 @@ package chat.v1;
 
 option go_package = "2026_2_PinPals/gen/chat/v1;chatv1";
 
-import "google/protobuf/struct.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
 
 service ChatService {
-  rpc HasAccess(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc HasAccess(HasAccessRequest) returns (HasAccessResponse);
 
-  rpc CreateChat(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc ListChats(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc CreateChat(CreateChatRequest) returns (ChatResponse);
+  rpc ListChats(google.protobuf.Empty) returns (ChatListResponse);
 
-  rpc ListMessages(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc SendMessage(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc DeleteMessage(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc ListMessages(ListMessagesRequest) returns (MessageListResponse);
+  rpc SendMessage(SendMessageRequest) returns (MessageResponse);
+  rpc DeleteMessage(DeleteMessageRequest) returns (OperationResponse);
 
-  rpc Connect(stream google.protobuf.Struct)
-      returns (stream google.protobuf.Struct);
+  rpc Connect(stream ChatClientFrame) returns (stream ChatServerFrame);
+}
+
+message HasAccessRequest {
+  int32 chat_id = 1;
+}
+
+message HasAccessResponse {
+  bool allowed = 1;
+}
+
+message CreateChatRequest {
+  int32 user_id = 1;
+}
+
+message ListMessagesRequest {
+  int32 chat_id = 1;
+  int32 limit = 2;
+  int32 before_id = 3;
+}
+
+message SendMessageRequest {
+  int32 chat_id = 1;
+  string body = 2;
+  google.protobuf.Int32Value related_to = 3;
+}
+
+message DeleteMessageRequest {
+  int32 chat_id = 1;
+  int32 message_id = 2;
+}
+
+message ParticipantResponse {
+  int32 user_id = 1;
+  string name = 2;
+  string user_tag = 3;
+  google.protobuf.StringValue avatar_url = 4;
+}
+
+message MessageResponse {
+  int32 message_id = 1;
+  int32 chat_id = 2;
+  int32 author_id = 3;
+  string author_name = 4;
+  string author_tag = 5;
+  string body = 6;
+  google.protobuf.Int32Value related_to = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp deleted_at = 9;
+}
+
+message ChatResponse {
+  int32 chat_id = 1;
+  string name = 2;
+  ParticipantResponse participant = 3;
+  MessageResponse last_message = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message ChatListResponse {
+  repeated ChatResponse items = 1;
+}
+
+message MessageListResponse {
+  repeated MessageResponse items = 1;
+}
+
+message OperationResponse {
+  bool ok = 1;
+}
+
+enum ChatClientEventType {
+  CHAT_CLIENT_EVENT_UNSPECIFIED = 0;
+  CHAT_CLIENT_EVENT_MESSAGE = 1;
+  CHAT_CLIENT_EVENT_INVALID_JSON = 2;
+  CHAT_CLIENT_EVENT_UNSUPPORTED = 3;
+}
+
+message ChatClientFrame {
+  ChatClientEventType type = 1;
+  int32 chat_id = 2;
+  string body = 3;
+  google.protobuf.Int32Value related_to = 4;
+}
+
+enum ChatServerEventType {
+  CHAT_SERVER_EVENT_UNSPECIFIED = 0;
+  CHAT_SERVER_EVENT_MESSAGE = 1;
+  CHAT_SERVER_EVENT_MESSAGE_DELETED = 2;
+  CHAT_SERVER_EVENT_ERROR = 3;
+}
+
+message ChatServerFrame {
+  ChatServerEventType type = 1;
+  MessageResponse message = 2;
+  int32 chat_id = 3;
+  int32 message_id = 4;
+  string error = 5;
 }

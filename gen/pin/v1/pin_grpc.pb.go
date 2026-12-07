@@ -11,7 +11,7 @@ import (
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
-	structpb "google.golang.org/protobuf/types/known/structpb"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -46,26 +46,26 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type PinServiceClient interface {
-	ListPins(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	GetPin(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	CreatePin(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	UpdatePin(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	DeletePin(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	SearchPins(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	SearchDesks(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	CreateDesk(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	ListOwnDesks(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	ListPublicDesks(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	GetDesk(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	GetDeskPreview(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	UpdateDesk(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	DeleteDesk(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	AddPinToDesk(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	RemovePinFromDesk(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	AddLike(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	RemoveLike(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	GetLikeStats(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	GetImage(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
+	ListPins(ctx context.Context, in *ListPinsRequest, opts ...grpc.CallOption) (*PinListResponse, error)
+	GetPin(ctx context.Context, in *GetPinRequest, opts ...grpc.CallOption) (*PinResponse, error)
+	CreatePin(ctx context.Context, in *CreatePinRequest, opts ...grpc.CallOption) (*PinResponse, error)
+	UpdatePin(ctx context.Context, in *UpdatePinRequest, opts ...grpc.CallOption) (*PinResponse, error)
+	DeletePin(ctx context.Context, in *DeletePinRequest, opts ...grpc.CallOption) (*OperationResponse, error)
+	SearchPins(ctx context.Context, in *SearchRequest, opts ...grpc.CallOption) (*PinCollectionResponse, error)
+	SearchDesks(ctx context.Context, in *SearchRequest, opts ...grpc.CallOption) (*DeskCollectionResponse, error)
+	CreateDesk(ctx context.Context, in *CreateDeskRequest, opts ...grpc.CallOption) (*DeskResponse, error)
+	ListOwnDesks(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*DeskCollectionResponse, error)
+	ListPublicDesks(ctx context.Context, in *UserIDRequest, opts ...grpc.CallOption) (*DeskCollectionResponse, error)
+	GetDesk(ctx context.Context, in *GetDeskRequest, opts ...grpc.CallOption) (*DeskResponse, error)
+	GetDeskPreview(ctx context.Context, in *GetDeskRequest, opts ...grpc.CallOption) (*PinCollectionResponse, error)
+	UpdateDesk(ctx context.Context, in *UpdateDeskRequest, opts ...grpc.CallOption) (*DeskResponse, error)
+	DeleteDesk(ctx context.Context, in *DeleteDeskRequest, opts ...grpc.CallOption) (*OperationResponse, error)
+	AddPinToDesk(ctx context.Context, in *DeskPinRequest, opts ...grpc.CallOption) (*OperationResponse, error)
+	RemovePinFromDesk(ctx context.Context, in *DeskPinRequest, opts ...grpc.CallOption) (*OperationResponse, error)
+	AddLike(ctx context.Context, in *PinIDRequest, opts ...grpc.CallOption) (*LikeStatsResponse, error)
+	RemoveLike(ctx context.Context, in *PinIDRequest, opts ...grpc.CallOption) (*LikeStatsResponse, error)
+	GetLikeStats(ctx context.Context, in *PinIDRequest, opts ...grpc.CallOption) (*LikeStatsResponse, error)
+	GetImage(ctx context.Context, in *GetImageRequest, opts ...grpc.CallOption) (*ImageResponse, error)
 }
 
 type pinServiceClient struct {
@@ -76,9 +76,9 @@ func NewPinServiceClient(cc grpc.ClientConnInterface) PinServiceClient {
 	return &pinServiceClient{cc}
 }
 
-func (c *pinServiceClient) ListPins(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) ListPins(ctx context.Context, in *ListPinsRequest, opts ...grpc.CallOption) (*PinListResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(PinListResponse)
 	err := c.cc.Invoke(ctx, PinService_ListPins_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -86,9 +86,9 @@ func (c *pinServiceClient) ListPins(ctx context.Context, in *structpb.Struct, op
 	return out, nil
 }
 
-func (c *pinServiceClient) GetPin(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) GetPin(ctx context.Context, in *GetPinRequest, opts ...grpc.CallOption) (*PinResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(PinResponse)
 	err := c.cc.Invoke(ctx, PinService_GetPin_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -96,9 +96,9 @@ func (c *pinServiceClient) GetPin(ctx context.Context, in *structpb.Struct, opts
 	return out, nil
 }
 
-func (c *pinServiceClient) CreatePin(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) CreatePin(ctx context.Context, in *CreatePinRequest, opts ...grpc.CallOption) (*PinResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(PinResponse)
 	err := c.cc.Invoke(ctx, PinService_CreatePin_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -106,9 +106,9 @@ func (c *pinServiceClient) CreatePin(ctx context.Context, in *structpb.Struct, o
 	return out, nil
 }
 
-func (c *pinServiceClient) UpdatePin(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) UpdatePin(ctx context.Context, in *UpdatePinRequest, opts ...grpc.CallOption) (*PinResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(PinResponse)
 	err := c.cc.Invoke(ctx, PinService_UpdatePin_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -116,9 +116,9 @@ func (c *pinServiceClient) UpdatePin(ctx context.Context, in *structpb.Struct, o
 	return out, nil
 }
 
-func (c *pinServiceClient) DeletePin(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) DeletePin(ctx context.Context, in *DeletePinRequest, opts ...grpc.CallOption) (*OperationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(OperationResponse)
 	err := c.cc.Invoke(ctx, PinService_DeletePin_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -126,9 +126,9 @@ func (c *pinServiceClient) DeletePin(ctx context.Context, in *structpb.Struct, o
 	return out, nil
 }
 
-func (c *pinServiceClient) SearchPins(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) SearchPins(ctx context.Context, in *SearchRequest, opts ...grpc.CallOption) (*PinCollectionResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(PinCollectionResponse)
 	err := c.cc.Invoke(ctx, PinService_SearchPins_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -136,9 +136,9 @@ func (c *pinServiceClient) SearchPins(ctx context.Context, in *structpb.Struct, 
 	return out, nil
 }
 
-func (c *pinServiceClient) SearchDesks(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) SearchDesks(ctx context.Context, in *SearchRequest, opts ...grpc.CallOption) (*DeskCollectionResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(DeskCollectionResponse)
 	err := c.cc.Invoke(ctx, PinService_SearchDesks_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -146,9 +146,9 @@ func (c *pinServiceClient) SearchDesks(ctx context.Context, in *structpb.Struct,
 	return out, nil
 }
 
-func (c *pinServiceClient) CreateDesk(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) CreateDesk(ctx context.Context, in *CreateDeskRequest, opts ...grpc.CallOption) (*DeskResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(DeskResponse)
 	err := c.cc.Invoke(ctx, PinService_CreateDesk_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -156,9 +156,9 @@ func (c *pinServiceClient) CreateDesk(ctx context.Context, in *structpb.Struct, 
 	return out, nil
 }
 
-func (c *pinServiceClient) ListOwnDesks(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) ListOwnDesks(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*DeskCollectionResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(DeskCollectionResponse)
 	err := c.cc.Invoke(ctx, PinService_ListOwnDesks_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -166,9 +166,9 @@ func (c *pinServiceClient) ListOwnDesks(ctx context.Context, in *structpb.Struct
 	return out, nil
 }
 
-func (c *pinServiceClient) ListPublicDesks(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) ListPublicDesks(ctx context.Context, in *UserIDRequest, opts ...grpc.CallOption) (*DeskCollectionResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(DeskCollectionResponse)
 	err := c.cc.Invoke(ctx, PinService_ListPublicDesks_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -176,9 +176,9 @@ func (c *pinServiceClient) ListPublicDesks(ctx context.Context, in *structpb.Str
 	return out, nil
 }
 
-func (c *pinServiceClient) GetDesk(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) GetDesk(ctx context.Context, in *GetDeskRequest, opts ...grpc.CallOption) (*DeskResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(DeskResponse)
 	err := c.cc.Invoke(ctx, PinService_GetDesk_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -186,9 +186,9 @@ func (c *pinServiceClient) GetDesk(ctx context.Context, in *structpb.Struct, opt
 	return out, nil
 }
 
-func (c *pinServiceClient) GetDeskPreview(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) GetDeskPreview(ctx context.Context, in *GetDeskRequest, opts ...grpc.CallOption) (*PinCollectionResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(PinCollectionResponse)
 	err := c.cc.Invoke(ctx, PinService_GetDeskPreview_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -196,9 +196,9 @@ func (c *pinServiceClient) GetDeskPreview(ctx context.Context, in *structpb.Stru
 	return out, nil
 }
 
-func (c *pinServiceClient) UpdateDesk(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) UpdateDesk(ctx context.Context, in *UpdateDeskRequest, opts ...grpc.CallOption) (*DeskResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(DeskResponse)
 	err := c.cc.Invoke(ctx, PinService_UpdateDesk_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -206,9 +206,9 @@ func (c *pinServiceClient) UpdateDesk(ctx context.Context, in *structpb.Struct, 
 	return out, nil
 }
 
-func (c *pinServiceClient) DeleteDesk(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) DeleteDesk(ctx context.Context, in *DeleteDeskRequest, opts ...grpc.CallOption) (*OperationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(OperationResponse)
 	err := c.cc.Invoke(ctx, PinService_DeleteDesk_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -216,9 +216,9 @@ func (c *pinServiceClient) DeleteDesk(ctx context.Context, in *structpb.Struct, 
 	return out, nil
 }
 
-func (c *pinServiceClient) AddPinToDesk(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) AddPinToDesk(ctx context.Context, in *DeskPinRequest, opts ...grpc.CallOption) (*OperationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(OperationResponse)
 	err := c.cc.Invoke(ctx, PinService_AddPinToDesk_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -226,9 +226,9 @@ func (c *pinServiceClient) AddPinToDesk(ctx context.Context, in *structpb.Struct
 	return out, nil
 }
 
-func (c *pinServiceClient) RemovePinFromDesk(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) RemovePinFromDesk(ctx context.Context, in *DeskPinRequest, opts ...grpc.CallOption) (*OperationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(OperationResponse)
 	err := c.cc.Invoke(ctx, PinService_RemovePinFromDesk_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -236,9 +236,9 @@ func (c *pinServiceClient) RemovePinFromDesk(ctx context.Context, in *structpb.S
 	return out, nil
 }
 
-func (c *pinServiceClient) AddLike(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) AddLike(ctx context.Context, in *PinIDRequest, opts ...grpc.CallOption) (*LikeStatsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(LikeStatsResponse)
 	err := c.cc.Invoke(ctx, PinService_AddLike_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -246,9 +246,9 @@ func (c *pinServiceClient) AddLike(ctx context.Context, in *structpb.Struct, opt
 	return out, nil
 }
 
-func (c *pinServiceClient) RemoveLike(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) RemoveLike(ctx context.Context, in *PinIDRequest, opts ...grpc.CallOption) (*LikeStatsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(LikeStatsResponse)
 	err := c.cc.Invoke(ctx, PinService_RemoveLike_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -256,9 +256,9 @@ func (c *pinServiceClient) RemoveLike(ctx context.Context, in *structpb.Struct, 
 	return out, nil
 }
 
-func (c *pinServiceClient) GetLikeStats(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) GetLikeStats(ctx context.Context, in *PinIDRequest, opts ...grpc.CallOption) (*LikeStatsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(LikeStatsResponse)
 	err := c.cc.Invoke(ctx, PinService_GetLikeStats_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -266,9 +266,9 @@ func (c *pinServiceClient) GetLikeStats(ctx context.Context, in *structpb.Struct
 	return out, nil
 }
 
-func (c *pinServiceClient) GetImage(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *pinServiceClient) GetImage(ctx context.Context, in *GetImageRequest, opts ...grpc.CallOption) (*ImageResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(ImageResponse)
 	err := c.cc.Invoke(ctx, PinService_GetImage_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -280,26 +280,26 @@ func (c *pinServiceClient) GetImage(ctx context.Context, in *structpb.Struct, op
 // All implementations must embed UnimplementedPinServiceServer
 // for forward compatibility.
 type PinServiceServer interface {
-	ListPins(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	GetPin(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	CreatePin(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	UpdatePin(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	DeletePin(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	SearchPins(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	SearchDesks(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	CreateDesk(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	ListOwnDesks(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	ListPublicDesks(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	GetDesk(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	GetDeskPreview(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	UpdateDesk(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	DeleteDesk(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	AddPinToDesk(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	RemovePinFromDesk(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	AddLike(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	RemoveLike(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	GetLikeStats(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	GetImage(context.Context, *structpb.Struct) (*structpb.Struct, error)
+	ListPins(context.Context, *ListPinsRequest) (*PinListResponse, error)
+	GetPin(context.Context, *GetPinRequest) (*PinResponse, error)
+	CreatePin(context.Context, *CreatePinRequest) (*PinResponse, error)
+	UpdatePin(context.Context, *UpdatePinRequest) (*PinResponse, error)
+	DeletePin(context.Context, *DeletePinRequest) (*OperationResponse, error)
+	SearchPins(context.Context, *SearchRequest) (*PinCollectionResponse, error)
+	SearchDesks(context.Context, *SearchRequest) (*DeskCollectionResponse, error)
+	CreateDesk(context.Context, *CreateDeskRequest) (*DeskResponse, error)
+	ListOwnDesks(context.Context, *emptypb.Empty) (*DeskCollectionResponse, error)
+	ListPublicDesks(context.Context, *UserIDRequest) (*DeskCollectionResponse, error)
+	GetDesk(context.Context, *GetDeskRequest) (*DeskResponse, error)
+	GetDeskPreview(context.Context, *GetDeskRequest) (*PinCollectionResponse, error)
+	UpdateDesk(context.Context, *UpdateDeskRequest) (*DeskResponse, error)
+	DeleteDesk(context.Context, *DeleteDeskRequest) (*OperationResponse, error)
+	AddPinToDesk(context.Context, *DeskPinRequest) (*OperationResponse, error)
+	RemovePinFromDesk(context.Context, *DeskPinRequest) (*OperationResponse, error)
+	AddLike(context.Context, *PinIDRequest) (*LikeStatsResponse, error)
+	RemoveLike(context.Context, *PinIDRequest) (*LikeStatsResponse, error)
+	GetLikeStats(context.Context, *PinIDRequest) (*LikeStatsResponse, error)
+	GetImage(context.Context, *GetImageRequest) (*ImageResponse, error)
 	mustEmbedUnimplementedPinServiceServer()
 }
 
@@ -310,64 +310,64 @@ type PinServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedPinServiceServer struct{}
 
-func (UnimplementedPinServiceServer) ListPins(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) ListPins(context.Context, *ListPinsRequest) (*PinListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPins not implemented")
 }
-func (UnimplementedPinServiceServer) GetPin(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) GetPin(context.Context, *GetPinRequest) (*PinResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPin not implemented")
 }
-func (UnimplementedPinServiceServer) CreatePin(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) CreatePin(context.Context, *CreatePinRequest) (*PinResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreatePin not implemented")
 }
-func (UnimplementedPinServiceServer) UpdatePin(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) UpdatePin(context.Context, *UpdatePinRequest) (*PinResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdatePin not implemented")
 }
-func (UnimplementedPinServiceServer) DeletePin(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) DeletePin(context.Context, *DeletePinRequest) (*OperationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeletePin not implemented")
 }
-func (UnimplementedPinServiceServer) SearchPins(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) SearchPins(context.Context, *SearchRequest) (*PinCollectionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SearchPins not implemented")
 }
-func (UnimplementedPinServiceServer) SearchDesks(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) SearchDesks(context.Context, *SearchRequest) (*DeskCollectionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SearchDesks not implemented")
 }
-func (UnimplementedPinServiceServer) CreateDesk(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) CreateDesk(context.Context, *CreateDeskRequest) (*DeskResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateDesk not implemented")
 }
-func (UnimplementedPinServiceServer) ListOwnDesks(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) ListOwnDesks(context.Context, *emptypb.Empty) (*DeskCollectionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListOwnDesks not implemented")
 }
-func (UnimplementedPinServiceServer) ListPublicDesks(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) ListPublicDesks(context.Context, *UserIDRequest) (*DeskCollectionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPublicDesks not implemented")
 }
-func (UnimplementedPinServiceServer) GetDesk(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) GetDesk(context.Context, *GetDeskRequest) (*DeskResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetDesk not implemented")
 }
-func (UnimplementedPinServiceServer) GetDeskPreview(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) GetDeskPreview(context.Context, *GetDeskRequest) (*PinCollectionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetDeskPreview not implemented")
 }
-func (UnimplementedPinServiceServer) UpdateDesk(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) UpdateDesk(context.Context, *UpdateDeskRequest) (*DeskResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateDesk not implemented")
 }
-func (UnimplementedPinServiceServer) DeleteDesk(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) DeleteDesk(context.Context, *DeleteDeskRequest) (*OperationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteDesk not implemented")
 }
-func (UnimplementedPinServiceServer) AddPinToDesk(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) AddPinToDesk(context.Context, *DeskPinRequest) (*OperationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AddPinToDesk not implemented")
 }
-func (UnimplementedPinServiceServer) RemovePinFromDesk(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) RemovePinFromDesk(context.Context, *DeskPinRequest) (*OperationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemovePinFromDesk not implemented")
 }
-func (UnimplementedPinServiceServer) AddLike(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) AddLike(context.Context, *PinIDRequest) (*LikeStatsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AddLike not implemented")
 }
-func (UnimplementedPinServiceServer) RemoveLike(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) RemoveLike(context.Context, *PinIDRequest) (*LikeStatsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveLike not implemented")
 }
-func (UnimplementedPinServiceServer) GetLikeStats(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) GetLikeStats(context.Context, *PinIDRequest) (*LikeStatsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetLikeStats not implemented")
 }
-func (UnimplementedPinServiceServer) GetImage(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedPinServiceServer) GetImage(context.Context, *GetImageRequest) (*ImageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetImage not implemented")
 }
 func (UnimplementedPinServiceServer) mustEmbedUnimplementedPinServiceServer() {}
@@ -392,7 +392,7 @@ func RegisterPinServiceServer(s grpc.ServiceRegistrar, srv PinServiceServer) {
 }
 
 func _PinService_ListPins_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(ListPinsRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -404,13 +404,13 @@ func _PinService_ListPins_Handler(srv interface{}, ctx context.Context, dec func
 		FullMethod: PinService_ListPins_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).ListPins(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).ListPins(ctx, req.(*ListPinsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_GetPin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(GetPinRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -422,13 +422,13 @@ func _PinService_GetPin_Handler(srv interface{}, ctx context.Context, dec func(i
 		FullMethod: PinService_GetPin_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).GetPin(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).GetPin(ctx, req.(*GetPinRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_CreatePin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(CreatePinRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -440,13 +440,13 @@ func _PinService_CreatePin_Handler(srv interface{}, ctx context.Context, dec fun
 		FullMethod: PinService_CreatePin_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).CreatePin(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).CreatePin(ctx, req.(*CreatePinRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_UpdatePin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(UpdatePinRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -458,13 +458,13 @@ func _PinService_UpdatePin_Handler(srv interface{}, ctx context.Context, dec fun
 		FullMethod: PinService_UpdatePin_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).UpdatePin(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).UpdatePin(ctx, req.(*UpdatePinRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_DeletePin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(DeletePinRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -476,13 +476,13 @@ func _PinService_DeletePin_Handler(srv interface{}, ctx context.Context, dec fun
 		FullMethod: PinService_DeletePin_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).DeletePin(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).DeletePin(ctx, req.(*DeletePinRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_SearchPins_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(SearchRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -494,13 +494,13 @@ func _PinService_SearchPins_Handler(srv interface{}, ctx context.Context, dec fu
 		FullMethod: PinService_SearchPins_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).SearchPins(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).SearchPins(ctx, req.(*SearchRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_SearchDesks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(SearchRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -512,13 +512,13 @@ func _PinService_SearchDesks_Handler(srv interface{}, ctx context.Context, dec f
 		FullMethod: PinService_SearchDesks_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).SearchDesks(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).SearchDesks(ctx, req.(*SearchRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_CreateDesk_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(CreateDeskRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -530,13 +530,13 @@ func _PinService_CreateDesk_Handler(srv interface{}, ctx context.Context, dec fu
 		FullMethod: PinService_CreateDesk_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).CreateDesk(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).CreateDesk(ctx, req.(*CreateDeskRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_ListOwnDesks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(emptypb.Empty)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -548,13 +548,13 @@ func _PinService_ListOwnDesks_Handler(srv interface{}, ctx context.Context, dec 
 		FullMethod: PinService_ListOwnDesks_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).ListOwnDesks(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).ListOwnDesks(ctx, req.(*emptypb.Empty))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_ListPublicDesks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(UserIDRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -566,13 +566,13 @@ func _PinService_ListPublicDesks_Handler(srv interface{}, ctx context.Context, d
 		FullMethod: PinService_ListPublicDesks_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).ListPublicDesks(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).ListPublicDesks(ctx, req.(*UserIDRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_GetDesk_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(GetDeskRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -584,13 +584,13 @@ func _PinService_GetDesk_Handler(srv interface{}, ctx context.Context, dec func(
 		FullMethod: PinService_GetDesk_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).GetDesk(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).GetDesk(ctx, req.(*GetDeskRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_GetDeskPreview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(GetDeskRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -602,13 +602,13 @@ func _PinService_GetDeskPreview_Handler(srv interface{}, ctx context.Context, de
 		FullMethod: PinService_GetDeskPreview_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).GetDeskPreview(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).GetDeskPreview(ctx, req.(*GetDeskRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_UpdateDesk_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(UpdateDeskRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -620,13 +620,13 @@ func _PinService_UpdateDesk_Handler(srv interface{}, ctx context.Context, dec fu
 		FullMethod: PinService_UpdateDesk_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).UpdateDesk(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).UpdateDesk(ctx, req.(*UpdateDeskRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_DeleteDesk_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(DeleteDeskRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -638,13 +638,13 @@ func _PinService_DeleteDesk_Handler(srv interface{}, ctx context.Context, dec fu
 		FullMethod: PinService_DeleteDesk_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).DeleteDesk(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).DeleteDesk(ctx, req.(*DeleteDeskRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_AddPinToDesk_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(DeskPinRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -656,13 +656,13 @@ func _PinService_AddPinToDesk_Handler(srv interface{}, ctx context.Context, dec 
 		FullMethod: PinService_AddPinToDesk_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).AddPinToDesk(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).AddPinToDesk(ctx, req.(*DeskPinRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_RemovePinFromDesk_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(DeskPinRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -674,13 +674,13 @@ func _PinService_RemovePinFromDesk_Handler(srv interface{}, ctx context.Context,
 		FullMethod: PinService_RemovePinFromDesk_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).RemovePinFromDesk(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).RemovePinFromDesk(ctx, req.(*DeskPinRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_AddLike_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(PinIDRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -692,13 +692,13 @@ func _PinService_AddLike_Handler(srv interface{}, ctx context.Context, dec func(
 		FullMethod: PinService_AddLike_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).AddLike(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).AddLike(ctx, req.(*PinIDRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_RemoveLike_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(PinIDRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -710,13 +710,13 @@ func _PinService_RemoveLike_Handler(srv interface{}, ctx context.Context, dec fu
 		FullMethod: PinService_RemoveLike_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).RemoveLike(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).RemoveLike(ctx, req.(*PinIDRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_GetLikeStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(PinIDRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -728,13 +728,13 @@ func _PinService_GetLikeStats_Handler(srv interface{}, ctx context.Context, dec 
 		FullMethod: PinService_GetLikeStats_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).GetLikeStats(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).GetLikeStats(ctx, req.(*PinIDRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _PinService_GetImage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(GetImageRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -746,7 +746,7 @@ func _PinService_GetImage_Handler(srv interface{}, ctx context.Context, dec func
 		FullMethod: PinService_GetImage_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PinServiceServer).GetImage(ctx, req.(*structpb.Struct))
+		return srv.(PinServiceServer).GetImage(ctx, req.(*GetImageRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }

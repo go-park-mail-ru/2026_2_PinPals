@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 
-	chatv1 "2026_2_PinPals/gen/chat/v1"
-
 	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -109,7 +107,7 @@ func (h *Handler) handleChatWebSocket(
 func (h *Handler) bridgeWebSocket(
 	ctx context.Context,
 	connection *websocket.Conn,
-	stream chatv1.ChatService_ConnectClient,
+	stream chatStream,
 ) {
 	readErrors := make(chan error, 1)
 	writeErrors := make(chan error, 1)

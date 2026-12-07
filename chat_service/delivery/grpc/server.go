@@ -23,6 +23,15 @@ import (
 
 const streamBufferSize = 32
 
+// legacyConnectStream is deliberately private to the delivery layer. The
+// external gRPC contract uses typed ChatClientFrame/ChatServerFrame values;
+// this interface lets the existing stream orchestration remain unchanged.
+type legacyConnectStream interface {
+	Context() context.Context
+	Recv() (*structpb.Struct, error)
+	Send(*structpb.Struct) error
+}
+
 type Server struct {
 	chatv1.UnimplementedChatServiceServer
 
@@ -349,8 +358,8 @@ func (s *Server) DeleteMessage(
 // Connect — двунаправленный gRPC-поток.
 // Первый кадр содержит chat_id.
 // Следующие кадры содержат события из WebSocket.
-func (s *Server) Connect(
-	stream chatv1.ChatService_ConnectServer,
+func (s *Server) ConnectLegacy(
+	stream legacyConnectStream,
 ) error {
 	ctx := stream.Context()
 
@@ -475,7 +484,7 @@ func (s *Server) handleStreamMessage(
 	userID int,
 	chatID int,
 	request *structpb.Struct,
-	stream chatv1.ChatService_ConnectServer,
+	stream legacyConnectStream,
 ) error {
 	var input struct {
 		Type      string `json:"type"`
@@ -542,7 +551,7 @@ func (s *Server) handleStreamMessage(
 }
 
 func (s *Server) sendStreamError(
-	stream chatv1.ChatService_ConnectServer,
+	stream legacyConnectStream,
 	message string,
 ) error {
 	payload, err := grpcapi.Struct(
@@ -685,7 +694,6 @@ func chatError(err error, fallback string) error {
 	}
 }
 
-// CloseAll останавливает все активные потоки при завершении сервиса.
 func (s *Server) CloseAll() {
 	s.hub.CloseAll()
 }
@@ -768,8 +776,6 @@ func (h *streamHub) publish(
 		case subscriber.events <- event:
 
 		default:
-			// Отключаем медленного потребителя,
-			// а не теряем сообщения бесконтрольно.
 			subscriber.cancel()
 		}
 	}

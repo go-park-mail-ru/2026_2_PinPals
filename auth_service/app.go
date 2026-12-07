@@ -37,14 +37,16 @@ func RegisterGRPC(
 
 	authService := usecase.NewService(authRepository)
 
+	legacyServer := grpcdelivery.NewServer(
+		authService,
+		tokens,
+		cfg.App.BaseURL,
+		logger,
+	)
+
 	authv1.RegisterAuthServiceServer(
 		registrar,
-		grpcdelivery.NewServer(
-			authService,
-			tokens,
-			cfg.App.BaseURL,
-			logger,
-		),
+		grpcdelivery.NewGRPCAdapter(legacyServer),
 	)
 
 	return nil

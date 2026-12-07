@@ -13,10 +13,10 @@ import (
 )
 
 type Handler struct {
-	auth authv1.AuthServiceClient
-	pin  pinv1.PinServiceClient
-	user userv1.UserServiceClient
-	chat chatv1.ChatServiceClient
+	auth authRPC
+	pin  pinRPC
+	user userRPC
+	chat chatRPC
 	cfg  appConfig
 
 	rpcTimeout time.Duration
@@ -31,10 +31,10 @@ func NewHandler(
 	cfg appConfig,
 ) *Handler {
 	return &Handler{
-		auth:       auth,
-		pin:        pin,
-		user:       user,
-		chat:       chat,
+		auth:       authClientAdapter{client: auth},
+		pin:        pinClientAdapter{client: pin},
+		user:       userClientAdapter{client: user},
+		chat:       chatClientAdapter{client: chat},
 		cfg:        cfg,
 		rpcTimeout: 30 * time.Second,
 		logger:     slog.Default(),

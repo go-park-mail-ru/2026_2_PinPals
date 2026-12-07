@@ -11,7 +11,7 @@ import (
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
-	structpb "google.golang.org/protobuf/types/known/structpb"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -33,13 +33,13 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type ChatServiceClient interface {
-	HasAccess(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	CreateChat(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	ListChats(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	ListMessages(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	SendMessage(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	DeleteMessage(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error)
-	Connect(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[structpb.Struct, structpb.Struct], error)
+	HasAccess(ctx context.Context, in *HasAccessRequest, opts ...grpc.CallOption) (*HasAccessResponse, error)
+	CreateChat(ctx context.Context, in *CreateChatRequest, opts ...grpc.CallOption) (*ChatResponse, error)
+	ListChats(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*ChatListResponse, error)
+	ListMessages(ctx context.Context, in *ListMessagesRequest, opts ...grpc.CallOption) (*MessageListResponse, error)
+	SendMessage(ctx context.Context, in *SendMessageRequest, opts ...grpc.CallOption) (*MessageResponse, error)
+	DeleteMessage(ctx context.Context, in *DeleteMessageRequest, opts ...grpc.CallOption) (*OperationResponse, error)
+	Connect(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ChatClientFrame, ChatServerFrame], error)
 }
 
 type chatServiceClient struct {
@@ -50,9 +50,9 @@ func NewChatServiceClient(cc grpc.ClientConnInterface) ChatServiceClient {
 	return &chatServiceClient{cc}
 }
 
-func (c *chatServiceClient) HasAccess(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *chatServiceClient) HasAccess(ctx context.Context, in *HasAccessRequest, opts ...grpc.CallOption) (*HasAccessResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(HasAccessResponse)
 	err := c.cc.Invoke(ctx, ChatService_HasAccess_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -60,9 +60,9 @@ func (c *chatServiceClient) HasAccess(ctx context.Context, in *structpb.Struct, 
 	return out, nil
 }
 
-func (c *chatServiceClient) CreateChat(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *chatServiceClient) CreateChat(ctx context.Context, in *CreateChatRequest, opts ...grpc.CallOption) (*ChatResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(ChatResponse)
 	err := c.cc.Invoke(ctx, ChatService_CreateChat_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -70,9 +70,9 @@ func (c *chatServiceClient) CreateChat(ctx context.Context, in *structpb.Struct,
 	return out, nil
 }
 
-func (c *chatServiceClient) ListChats(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *chatServiceClient) ListChats(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*ChatListResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(ChatListResponse)
 	err := c.cc.Invoke(ctx, ChatService_ListChats_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -80,9 +80,9 @@ func (c *chatServiceClient) ListChats(ctx context.Context, in *structpb.Struct, 
 	return out, nil
 }
 
-func (c *chatServiceClient) ListMessages(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *chatServiceClient) ListMessages(ctx context.Context, in *ListMessagesRequest, opts ...grpc.CallOption) (*MessageListResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(MessageListResponse)
 	err := c.cc.Invoke(ctx, ChatService_ListMessages_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -90,9 +90,9 @@ func (c *chatServiceClient) ListMessages(ctx context.Context, in *structpb.Struc
 	return out, nil
 }
 
-func (c *chatServiceClient) SendMessage(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *chatServiceClient) SendMessage(ctx context.Context, in *SendMessageRequest, opts ...grpc.CallOption) (*MessageResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(MessageResponse)
 	err := c.cc.Invoke(ctx, ChatService_SendMessage_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -100,9 +100,9 @@ func (c *chatServiceClient) SendMessage(ctx context.Context, in *structpb.Struct
 	return out, nil
 }
 
-func (c *chatServiceClient) DeleteMessage(ctx context.Context, in *structpb.Struct, opts ...grpc.CallOption) (*structpb.Struct, error) {
+func (c *chatServiceClient) DeleteMessage(ctx context.Context, in *DeleteMessageRequest, opts ...grpc.CallOption) (*OperationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(structpb.Struct)
+	out := new(OperationResponse)
 	err := c.cc.Invoke(ctx, ChatService_DeleteMessage_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -110,30 +110,30 @@ func (c *chatServiceClient) DeleteMessage(ctx context.Context, in *structpb.Stru
 	return out, nil
 }
 
-func (c *chatServiceClient) Connect(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[structpb.Struct, structpb.Struct], error) {
+func (c *chatServiceClient) Connect(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ChatClientFrame, ChatServerFrame], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	stream, err := c.cc.NewStream(ctx, &ChatService_ServiceDesc.Streams[0], ChatService_Connect_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
-	x := &grpc.GenericClientStream[structpb.Struct, structpb.Struct]{ClientStream: stream}
+	x := &grpc.GenericClientStream[ChatClientFrame, ChatServerFrame]{ClientStream: stream}
 	return x, nil
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type ChatService_ConnectClient = grpc.BidiStreamingClient[structpb.Struct, structpb.Struct]
+type ChatService_ConnectClient = grpc.BidiStreamingClient[ChatClientFrame, ChatServerFrame]
 
 // ChatServiceServer is the server API for ChatService service.
 // All implementations must embed UnimplementedChatServiceServer
 // for forward compatibility.
 type ChatServiceServer interface {
-	HasAccess(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	CreateChat(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	ListChats(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	ListMessages(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	SendMessage(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	DeleteMessage(context.Context, *structpb.Struct) (*structpb.Struct, error)
-	Connect(grpc.BidiStreamingServer[structpb.Struct, structpb.Struct]) error
+	HasAccess(context.Context, *HasAccessRequest) (*HasAccessResponse, error)
+	CreateChat(context.Context, *CreateChatRequest) (*ChatResponse, error)
+	ListChats(context.Context, *emptypb.Empty) (*ChatListResponse, error)
+	ListMessages(context.Context, *ListMessagesRequest) (*MessageListResponse, error)
+	SendMessage(context.Context, *SendMessageRequest) (*MessageResponse, error)
+	DeleteMessage(context.Context, *DeleteMessageRequest) (*OperationResponse, error)
+	Connect(grpc.BidiStreamingServer[ChatClientFrame, ChatServerFrame]) error
 	mustEmbedUnimplementedChatServiceServer()
 }
 
@@ -144,25 +144,25 @@ type ChatServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedChatServiceServer struct{}
 
-func (UnimplementedChatServiceServer) HasAccess(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedChatServiceServer) HasAccess(context.Context, *HasAccessRequest) (*HasAccessResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method HasAccess not implemented")
 }
-func (UnimplementedChatServiceServer) CreateChat(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedChatServiceServer) CreateChat(context.Context, *CreateChatRequest) (*ChatResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateChat not implemented")
 }
-func (UnimplementedChatServiceServer) ListChats(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedChatServiceServer) ListChats(context.Context, *emptypb.Empty) (*ChatListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListChats not implemented")
 }
-func (UnimplementedChatServiceServer) ListMessages(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedChatServiceServer) ListMessages(context.Context, *ListMessagesRequest) (*MessageListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListMessages not implemented")
 }
-func (UnimplementedChatServiceServer) SendMessage(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedChatServiceServer) SendMessage(context.Context, *SendMessageRequest) (*MessageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SendMessage not implemented")
 }
-func (UnimplementedChatServiceServer) DeleteMessage(context.Context, *structpb.Struct) (*structpb.Struct, error) {
+func (UnimplementedChatServiceServer) DeleteMessage(context.Context, *DeleteMessageRequest) (*OperationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteMessage not implemented")
 }
-func (UnimplementedChatServiceServer) Connect(grpc.BidiStreamingServer[structpb.Struct, structpb.Struct]) error {
+func (UnimplementedChatServiceServer) Connect(grpc.BidiStreamingServer[ChatClientFrame, ChatServerFrame]) error {
 	return status.Error(codes.Unimplemented, "method Connect not implemented")
 }
 func (UnimplementedChatServiceServer) mustEmbedUnimplementedChatServiceServer() {}
@@ -187,7 +187,7 @@ func RegisterChatServiceServer(s grpc.ServiceRegistrar, srv ChatServiceServer) {
 }
 
 func _ChatService_HasAccess_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(HasAccessRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -199,13 +199,13 @@ func _ChatService_HasAccess_Handler(srv interface{}, ctx context.Context, dec fu
 		FullMethod: ChatService_HasAccess_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ChatServiceServer).HasAccess(ctx, req.(*structpb.Struct))
+		return srv.(ChatServiceServer).HasAccess(ctx, req.(*HasAccessRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _ChatService_CreateChat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(CreateChatRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -217,13 +217,13 @@ func _ChatService_CreateChat_Handler(srv interface{}, ctx context.Context, dec f
 		FullMethod: ChatService_CreateChat_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ChatServiceServer).CreateChat(ctx, req.(*structpb.Struct))
+		return srv.(ChatServiceServer).CreateChat(ctx, req.(*CreateChatRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _ChatService_ListChats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(emptypb.Empty)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -235,13 +235,13 @@ func _ChatService_ListChats_Handler(srv interface{}, ctx context.Context, dec fu
 		FullMethod: ChatService_ListChats_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ChatServiceServer).ListChats(ctx, req.(*structpb.Struct))
+		return srv.(ChatServiceServer).ListChats(ctx, req.(*emptypb.Empty))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _ChatService_ListMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(ListMessagesRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -253,13 +253,13 @@ func _ChatService_ListMessages_Handler(srv interface{}, ctx context.Context, dec
 		FullMethod: ChatService_ListMessages_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ChatServiceServer).ListMessages(ctx, req.(*structpb.Struct))
+		return srv.(ChatServiceServer).ListMessages(ctx, req.(*ListMessagesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _ChatService_SendMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(SendMessageRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -271,13 +271,13 @@ func _ChatService_SendMessage_Handler(srv interface{}, ctx context.Context, dec 
 		FullMethod: ChatService_SendMessage_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ChatServiceServer).SendMessage(ctx, req.(*structpb.Struct))
+		return srv.(ChatServiceServer).SendMessage(ctx, req.(*SendMessageRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _ChatService_DeleteMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(structpb.Struct)
+	in := new(DeleteMessageRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -289,17 +289,17 @@ func _ChatService_DeleteMessage_Handler(srv interface{}, ctx context.Context, de
 		FullMethod: ChatService_DeleteMessage_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ChatServiceServer).DeleteMessage(ctx, req.(*structpb.Struct))
+		return srv.(ChatServiceServer).DeleteMessage(ctx, req.(*DeleteMessageRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _ChatService_Connect_Handler(srv interface{}, stream grpc.ServerStream) error {
-	return srv.(ChatServiceServer).Connect(&grpc.GenericServerStream[structpb.Struct, structpb.Struct]{ServerStream: stream})
+	return srv.(ChatServiceServer).Connect(&grpc.GenericServerStream[ChatClientFrame, ChatServerFrame]{ServerStream: stream})
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type ChatService_ConnectServer = grpc.BidiStreamingServer[structpb.Struct, structpb.Struct]
+type ChatService_ConnectServer = grpc.BidiStreamingServer[ChatClientFrame, ChatServerFrame]
 
 // ChatService_ServiceDesc is the grpc.ServiceDesc for ChatService service.
 // It's only intended for direct use with grpc.RegisterService,

@@ -145,7 +145,7 @@ func (s *Server) GetUser(
 		UserID int `json:"user_id"`
 	}
 
-	if err := grpcapi.Decode(request, &input); err != nil ||
+	if err := grpcapi.DecodeProto(request, &input); err != nil ||
 		input.UserID < 1 {
 		return nil, status.Error(
 			codes.InvalidArgument,
@@ -196,7 +196,7 @@ func (s *Server) UpdateMe(
 
 	var input updateRequest
 
-	if err := grpcapi.Decode(request, &input); err != nil {
+	if err := grpcapi.DecodeProto(request, &input); err != nil {
 		return nil, status.Error(
 			codes.InvalidArgument,
 			"некорректные данные профиля",
@@ -386,7 +386,7 @@ func (s *Server) SearchUsers(
 
 	var input searchRequest
 
-	if err := grpcapi.Decode(request, &input); err != nil {
+	if err := grpcapi.DecodeProto(request, &input); err != nil {
 		return nil, status.Error(
 			codes.InvalidArgument,
 			"некорректные параметры поиска",
@@ -473,7 +473,7 @@ func (s *Server) changeSubscription(
 		UserID int `json:"user_id"`
 	}
 
-	if err := grpcapi.Decode(request, &input); err != nil ||
+	if err := grpcapi.DecodeProto(request, &input); err != nil ||
 		input.UserID < 1 {
 		return nil, status.Error(
 			codes.InvalidArgument,

@@ -47,7 +47,7 @@ func RegisterGRPC(
 
 	chatv1.RegisterChatServiceServer(
 		registrar,
-		chatServer,
+		grpcdelivery.NewGRPCAdapter(chatServer),
 	)
 
 	return chatServer.CloseAll

@@ -42,17 +42,19 @@ func RegisterGRPC(
 
 	subscriptions := usecase.NewSubscriptionService(repo)
 
+	legacyServer := grpcdelivery.NewServer(
+		service,
+		search,
+		subscriptions,
+		tokens,
+		images.NewStorage(cfg.App.ImageDir),
+		cfg.App.BaseURL,
+		logger,
+	)
+
 	userv1.RegisterUserServiceServer(
 		registrar,
-		grpcdelivery.NewServer(
-			service,
-			search,
-			subscriptions,
-			tokens,
-			images.NewStorage(cfg.App.ImageDir),
-			cfg.App.BaseURL,
-			logger,
-		),
+		grpcdelivery.NewGRPCAdapter(legacyServer),
 	)
 
 	return nil

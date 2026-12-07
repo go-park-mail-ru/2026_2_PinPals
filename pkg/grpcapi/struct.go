@@ -9,8 +9,6 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
-var ErrInvalidPayload = errors.New("invalid RPC payload")
-
 func Decode(payload *structpb.Struct, target any) error {
 	if payload == nil || target == nil {
 		return ErrInvalidPayload

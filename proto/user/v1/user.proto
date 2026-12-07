@@ -1,20 +1,82 @@
-
 syntax = "proto3";
 
 package user.v1;
 
 option go_package = "2026_2_PinPals/gen/user/v1;userv1";
 
-import "google/protobuf/struct.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
 
 service UserService {
-  rpc GetMe(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc GetUser(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc UpdateMe(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc DeleteMe(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc GetMe(google.protobuf.Empty) returns (UserResponse);
+  rpc GetUser(GetUserRequest) returns (PublicUserResponse);
+  rpc UpdateMe(UpdateMeRequest) returns (UserResponse);
+  rpc DeleteMe(google.protobuf.Empty) returns (OperationResponse);
 
-  rpc SearchUsers(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc SearchUsers(SearchUsersRequest) returns (SearchUsersResponse);
 
-  rpc Subscribe(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc Unsubscribe(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc Subscribe(UserIDRequest) returns (OperationResponse);
+  rpc Unsubscribe(UserIDRequest) returns (OperationResponse);
+}
+
+message GetUserRequest {
+  int32 user_id = 1;
+}
+
+message UpdateMeRequest {
+  google.protobuf.StringValue name = 1;
+  google.protobuf.StringValue user_tag = 2;
+  google.protobuf.StringValue description = 3;
+  bool clear_description = 4;
+  bool remove_avatar = 5;
+  string file_data = 6;
+}
+
+message SearchUsersRequest {
+  string q = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message UserIDRequest {
+  int32 user_id = 1;
+}
+
+message UserResponse {
+  int32 user_id = 1;
+  string name = 2;
+  string user_tag = 3;
+  google.protobuf.Timestamp birth_date = 4;
+  google.protobuf.StringValue description = 5;
+  google.protobuf.StringValue avatar_url = 6;
+  google.protobuf.Timestamp created_at = 7;
+  int64 followers_count = 8;
+}
+
+message PublicUserResponse {
+  int32 user_id = 1;
+  string name = 2;
+  string user_tag = 3;
+  google.protobuf.StringValue description = 4;
+  google.protobuf.StringValue avatar_url = 5;
+  google.protobuf.Timestamp created_at = 6;
+  int64 followers_count = 7;
+  bool is_subscribed = 8;
+}
+
+message UserSearchItem {
+  int32 user_id = 1;
+  string name = 2;
+  string user_tag = 3;
+  google.protobuf.StringValue description = 4;
+  google.protobuf.StringValue avatar_url = 5;
+}
+
+message SearchUsersResponse {
+  repeated UserSearchItem users = 1;
+}
+
+message OperationResponse {
+  bool ok = 1;
 }

@@ -50,19 +50,21 @@ func RegisterGRPC(
 
 	searchUseCase := usecase.NewSearchService(repo)
 
+	legacyServer := grpcdelivery.NewServer(
+		pinUseCase,
+		deskUseCase,
+		likeUseCase,
+		searchUseCase,
+		tokens,
+		storage,
+		cfg.App.ImageDir,
+		cfg.App.BaseURL,
+		logger,
+	)
+
 	pinv1.RegisterPinServiceServer(
 		registrar,
-		grpcdelivery.NewServer(
-			pinUseCase,
-			deskUseCase,
-			likeUseCase,
-			searchUseCase,
-			tokens,
-			storage,
-			cfg.App.ImageDir,
-			cfg.App.BaseURL,
-			logger,
-		),
+		grpcdelivery.NewGRPCAdapter(legacyServer),
 	)
 
 	return nil

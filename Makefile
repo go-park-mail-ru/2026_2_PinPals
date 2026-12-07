@@ -11,6 +11,7 @@ help:
 	@echo "  make tests          - run tests"
 	@echo "  make cover          - show coverage, excluding generated mocks; fail at <= 60%"
 	@echo "  make generate-mocks - regenerate repository and HTTP-handler gomock mocks"
+	@echo "  make generate-proto - regenerate typed Go protobuf and gRPC code"
 	@echo "  make swagger        - regenerate OpenAPI docs (run after all services are merged)"
 	@echo "  make fmt            - format Go code"
 	@echo "  make down           - stop docker compose"
@@ -76,5 +77,13 @@ swagger-chat:
 	go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g main.go -d cmd/chat_service,chat_service -o docs/chat --parseDependency --parseInternal
 
 
+# Каталог стандартных google/protobuf/*.proto. Для нестандартной установки:
+# make generate-proto PROTOC_INCLUDE=/path/to/protoc/include
+PROTOC_INCLUDE ?= /usr/include
+
 generate-proto:
-	protoc -I . --go_out=. --go_opt=module=2026_2_PinPals --go-grpc_out=. --go-grpc_opt=module=2026_2_PinPals proto/auth/v1/auth.proto proto/user/v1/user.proto proto/pin/v1/pin.proto proto/chat/v1/chat.proto
+	go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+	PATH="$(shell go env GOPATH)/bin:$$PATH" protoc -I . -I "$(PROTOC_INCLUDE)" --go_out=. --go_opt=module=2026_2_PinPals --go-grpc_out=. --go-grpc_opt=module=2026_2_PinPals proto/auth/v1/auth.proto proto/user/v1/user.proto proto/pin/v1/pin.proto proto/chat/v1/chat.proto
+
+# Windows PowerShell: .\scripts\generate-proto.ps1

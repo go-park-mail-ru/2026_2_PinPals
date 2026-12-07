@@ -11,124 +11,128 @@ import (
 )
 
 func (h *Handler) handleUsers(w http.ResponseWriter, r *http.Request, parts []string) {
-	if len(parts) == 4 && parts[3] == "me" {
-		switch r.Method {
-		case http.MethodGet:
-			response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
-				return h.user.GetMe(ctx, emptyPayload())
-			})
-			if ok {
-				writeRPCJSON(w, http.StatusOK, response)
-			}
-
-		case http.MethodPatch:
-			h.updateMe(w, r)
-
-		case http.MethodDelete:
-			_, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
-				return h.user.DeleteMe(ctx, emptyPayload())
-			})
-			if ok {
-				middleware.ClearAuthCookies(w, h.cfg.secureCookies)
-				w.WriteHeader(http.StatusNoContent)
-			}
-
-		default:
-			methodNotAllowed(w)
-		}
-		return
+	switch {
+	case len(parts) == 4 && parts[3] == "me":
+		h.handleCurrentUser(w, r)
+	case len(parts) == 4 && parts[3] == "search":
+		h.searchUsers(w, r)
+	case len(parts) == 5 && parts[4] == "subscription":
+		h.handleSubscription(w, r, parts[3])
+	case len(parts) == 4:
+		h.getPublicUser(w, r, parts[3])
+	default:
+		writeError(w, http.StatusNotFound, "маршрут не найден")
 	}
+}
 
-	if len(parts) == 4 && parts[3] == "search" {
-		if r.Method != http.MethodGet {
-			methodNotAllowed(w)
-			return
-		}
-
-		query, ok := parseSearchQuery(r)
-		if !ok {
-			writeError(w, http.StatusBadRequest, "некорректные параметры поиска")
-			return
-		}
-
-		payload, _ := newPayload(query)
-
+func (h *Handler) handleCurrentUser(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
 		response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
-			return h.user.SearchUsers(ctx, payload)
+			return h.user.GetMe(ctx, emptyPayload())
 		})
-
 		if ok {
 			writeRPCJSON(w, http.StatusOK, response)
 		}
-		return
-	}
 
-	if len(parts) == 5 && parts[4] == "subscription" {
-		userID, valid := parseID(parts[3])
-		if !valid {
-			writeError(w, http.StatusBadRequest, "некорректный идентификатор пользователя")
-			return
-		}
+	case http.MethodPatch:
+		h.updateMe(w, r)
 
-		payload, _ := newPayload(map[string]any{
-			"user_id": userID,
-		})
-
-		var call func(context.Context, *structpb.Struct) (*structpb.Struct, error)
-
-		switch r.Method {
-		case http.MethodPost:
-			call = func(ctx context.Context, payload *structpb.Struct) (*structpb.Struct, error) {
-				return h.user.Subscribe(ctx, payload)
-			}
-
-		case http.MethodDelete:
-			call = func(ctx context.Context, payload *structpb.Struct) (*structpb.Struct, error) {
-				return h.user.Unsubscribe(ctx, payload)
-			}
-
-		default:
-			methodNotAllowed(w)
-			return
-		}
-
+	case http.MethodDelete:
 		_, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
-			return call(ctx, payload)
+			return h.user.DeleteMe(ctx, emptyPayload())
 		})
-
 		if ok {
+			middleware.ClearAuthCookies(w, h.cfg.secureCookies)
 			w.WriteHeader(http.StatusNoContent)
 		}
+
+	default:
+		methodNotAllowed(w)
+	}
+}
+
+func (h *Handler) searchUsers(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w)
 		return
 	}
 
-	if len(parts) == 4 {
-		userID, valid := parseID(parts[3])
-		if !valid {
-			writeError(w, http.StatusBadRequest, "некорректный идентификатор пользователя")
-			return
-		}
-
-		if r.Method != http.MethodGet {
-			methodNotAllowed(w)
-			return
-		}
-
-		payload, _ := newPayload(map[string]any{
-			"user_id": userID,
-		})
-
-		response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
-			return h.user.GetUser(ctx, payload)
-		})
-
-		if ok {
-			writeRPCJSON(w, http.StatusOK, response)
-		}
+	query, ok := parseSearchQuery(r)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "некорректные параметры поиска")
 		return
 	}
 
-	writeError(w, http.StatusNotFound, "маршрут не найден")
+	payload, err := newPayload(query)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "некорректные параметры поиска")
+		return
+	}
+
+	response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
+		return h.user.SearchUsers(ctx, payload)
+	})
+	if ok {
+		writeRPCJSON(w, http.StatusOK, response)
+	}
+}
+
+func (h *Handler) handleSubscription(w http.ResponseWriter, r *http.Request, rawUserID string) {
+	userID, valid := parseID(rawUserID)
+	if !valid {
+		writeError(w, http.StatusBadRequest, "некорректный идентификатор пользователя")
+		return
+	}
+
+	payload, err := newPayload(map[string]any{"user_id": userID})
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "некорректный идентификатор пользователя")
+		return
+	}
+
+	var invoke func(context.Context, *structpb.Struct) (*structpb.Struct, error)
+	switch r.Method {
+	case http.MethodPost:
+		invoke = h.user.Subscribe
+	case http.MethodDelete:
+		invoke = h.user.Unsubscribe
+	default:
+		methodNotAllowed(w)
+		return
+	}
+
+	_, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
+		return invoke(ctx, payload)
+	})
+	if ok {
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (h *Handler) getPublicUser(w http.ResponseWriter, r *http.Request, rawUserID string) {
+	userID, valid := parseID(rawUserID)
+	if !valid {
+		writeError(w, http.StatusBadRequest, "некорректный идентификатор пользователя")
+		return
+	}
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w)
+		return
+	}
+
+	payload, err := newPayload(map[string]any{"user_id": userID})
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "некорректный идентификатор пользователя")
+		return
+	}
+
+	response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
+		return h.user.GetUser(ctx, payload)
+	})
+	if ok {
+		writeRPCJSON(w, http.StatusOK, response)
+	}
 }
 
 func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
@@ -138,7 +142,6 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body map[string]any
-
 	if mediaType == "application/json" {
 		body, ok = readJSONMap(w, r)
 		if !ok {
@@ -155,32 +158,22 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 				"clear_description": true,
 				"remove_avatar":     true,
 			},
-			map[string]bool{
-				"avatar": true,
-			},
+			map[string]bool{"avatar": true},
 			"",
 		)
-
 		if !parsed {
 			return
 		}
-
 		defer multipartDone(r)
 
 		body = make(map[string]any, len(values)+3)
-
 		for key, value := range values {
 			body[key] = value
 		}
 
 		_, descriptionPresent := values["description"]
-
 		parsedFlags := make(map[string]bool, 2)
-
-		for _, field := range []string{
-			"clear_description",
-			"remove_avatar",
-		} {
+		for _, field := range []string{"clear_description", "remove_avatar"} {
 			value, exists := values[field]
 			if !exists {
 				continue
@@ -188,30 +181,20 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 
 			parsedValue, valid := parseBoolField(value)
 			if !valid {
-				writeError(
-					w,
-					http.StatusBadRequest,
-					"некорректное значение "+field,
-				)
+				writeError(w, http.StatusBadRequest, "некорректное значение "+field)
 				return
 			}
-
 			parsedFlags[field] = parsedValue
 			body[field] = parsedValue
 		}
 
 		if parsedFlags["clear_description"] && descriptionPresent {
-			writeError(
-				w,
-				http.StatusBadRequest,
-				"нельзя одновременно задать и очистить описание",
-			)
+			writeError(w, http.StatusBadRequest, "нельзя одновременно задать и очистить описание")
 			return
 		}
 
 		if descriptionPresent {
 			description := strings.TrimSpace(values["description"])
-
 			if description == "" {
 				delete(body, "description")
 				body["clear_description"] = true
@@ -221,11 +204,7 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if parsedFlags["remove_avatar"] && files["avatar"] != nil {
-			writeError(
-				w,
-				http.StatusBadRequest,
-				"нельзя одновременно загрузить и удалить аватар",
-			)
+			writeError(w, http.StatusBadRequest, "нельзя одновременно загрузить и удалить аватар")
 			return
 		}
 
@@ -234,29 +213,19 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 			if !valid {
 				return
 			}
-
 			body["file_data"] = fileData
 		}
 	}
 
 	payload, err := newPayload(body)
 	if err != nil {
-		writeError(
-			w,
-			http.StatusBadRequest,
-			"некорректные данные профиля",
-		)
+		writeError(w, http.StatusBadRequest, "некорректные данные профиля")
 		return
 	}
 
-	response, ok := h.call(
-		w,
-		r,
-		func(ctx context.Context) (*structpb.Struct, error) {
-			return h.user.UpdateMe(ctx, payload)
-		},
-	)
-
+	response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
+		return h.user.UpdateMe(ctx, payload)
+	})
 	if ok {
 		writeRPCJSON(w, http.StatusOK, response)
 	}
@@ -274,14 +243,15 @@ func (h *Handler) handlePublicDesks(w http.ResponseWriter, r *http.Request, rawU
 		return
 	}
 
-	payload, _ := newPayload(map[string]any{
-		"user_id": userID,
-	})
+	payload, err := newPayload(map[string]any{"user_id": userID})
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "некорректный идентификатор пользователя")
+		return
+	}
 
 	response, ok := h.call(w, r, func(ctx context.Context) (*structpb.Struct, error) {
 		return h.pin.ListPublicDesks(ctx, payload)
 	})
-
 	if ok {
 		writeRPCJSON(w, http.StatusOK, response)
 	}
