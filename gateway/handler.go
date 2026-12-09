@@ -46,23 +46,19 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 		return
 	}
-
+	if strings.HasPrefix(r.URL.Path, "/images/") {
+		h.handleImage(w, r, strings.TrimPrefix(r.URL.Path, "/images/"))
+		return
+	}
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 	if len(parts) < 3 || parts[0] != "api" || parts[1] != "v1" {
-		if strings.HasPrefix(r.URL.Path, "/images/") {
-			h.handleImage(w, r, strings.TrimPrefix(r.URL.Path, "/images/"))
-			return
-		}
 		writeError(w, http.StatusNotFound, "маршрут не найден")
 		return
 	}
-
 	switch parts[2] {
 	case "auth":
 		h.handleAuth(w, r, parts)
 	case "users":
-		// Публичные доски относятся к pin-service.
-		// Этот маршрут проверяем до общего /users/{userID}.
 		if len(parts) == 5 && parts[4] == "desks" {
 			h.handlePublicDesks(w, r, parts[3])
 			return

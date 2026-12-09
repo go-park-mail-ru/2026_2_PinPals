@@ -33,20 +33,41 @@ func NewService(repository UserRepository) *Service {
 	return &Service{repository: repository}
 }
 
-func (s *Service) Register(ctx context.Context, input domain.RegisterInput) (domain.User, error) {
+func (s *Service) Register(
+	ctx context.Context,
+	input domain.RegisterInput,
+	issueToken func(userID int) (string, error),
+) (domain.AuthResponse, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.UserTag = strings.TrimSpace(input.UserTag)
 
 	if err := validateRegisterInput(input, time.Now()); err != nil {
-		return domain.User{}, err
+		return domain.AuthResponse{}, err
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return domain.User{}, err
+		return domain.AuthResponse{}, err
 	}
 
-	return s.repository.CreateUser(ctx, input, string(hash))
+	user, err := s.repository.CreateUser(ctx, input, string(hash))
+	if err != nil {
+		return domain.AuthResponse{}, err
+	}
+
+	if issueToken == nil {
+		return domain.AuthResponse{}, errors.New("token issuer is not configured")
+	}
+
+	token, err := issueToken(user.ID)
+	if err != nil {
+		return domain.AuthResponse{}, err
+	}
+
+	return domain.AuthResponse{
+		Token: token,
+		User:  user,
+	}, nil
 }
 
 func (s *Service) Login(ctx context.Context, input domain.LoginInput, issueToken func(userID int) (string, error)) (domain.AuthResponse, error) {

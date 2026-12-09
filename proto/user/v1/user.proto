@@ -1,20 +1,84 @@
-
 syntax = "proto3";
 
 package user.v1;
 
 option go_package = "2026_2_PinPals/gen/user/v1;userv1";
 
-import "google/protobuf/struct.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "google/type/date.proto";
 
 service UserService {
-  rpc GetMe(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc GetUser(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc UpdateMe(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc DeleteMe(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc GetMe(GetMeRequest) returns (UserProfileResponse);
+  rpc GetUser(GetUserRequest) returns (PublicUserResponse);
+  rpc UpdateMe(UpdateMeRequest) returns (UserProfileResponse);
+  rpc DeleteMe(DeleteMeRequest) returns (google.protobuf.Empty);
+  rpc SearchUsers(SearchUsersRequest) returns (SearchUsersResponse);
+  rpc Subscribe(SubscribeRequest) returns (google.protobuf.Empty);
+  rpc Unsubscribe(UnsubscribeRequest) returns (google.protobuf.Empty);
+}
 
-  rpc SearchUsers(google.protobuf.Struct) returns (google.protobuf.Struct);
+message GetMeRequest {}
 
-  rpc Subscribe(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc Unsubscribe(google.protobuf.Struct) returns (google.protobuf.Struct);
+message GetUserRequest {
+  int32 user_id = 1;
+}
+
+message UpdateMeRequest {
+  optional string name = 1;
+  optional string user_tag = 2;
+  optional string description = 3;
+  bool clear_description = 4;
+  bool remove_avatar = 5;
+  optional bytes avatar_data = 6;
+}
+
+message DeleteMeRequest {}
+
+message SearchUsersRequest {
+  string query = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message SubscribeRequest {
+  int32 user_id = 1;
+}
+
+message UnsubscribeRequest {
+  int32 user_id = 1;
+}
+
+message UserProfileResponse {
+  int32 user_id = 1;
+  string name = 2;
+  string user_tag = 3;
+  google.type.Date birth_date = 4;
+  optional string description = 5;
+  optional string avatar_url = 6;
+  google.protobuf.Timestamp created_at = 7;
+  int64 followers_count = 8;
+}
+
+message PublicUserResponse {
+  int32 user_id = 1;
+  string name = 2;
+  string user_tag = 3;
+  optional string description = 4;
+  optional string avatar_url = 5;
+  google.protobuf.Timestamp created_at = 6;
+  int64 followers_count = 7;
+  bool is_subscribed = 8;
+}
+
+message UserSearchItem {
+  int32 user_id = 1;
+  string name = 2;
+  string user_tag = 3;
+  optional string description = 4;
+  optional string avatar_url = 5;
+}
+
+message SearchUsersResponse {
+  repeated UserSearchItem users = 1;
 }
