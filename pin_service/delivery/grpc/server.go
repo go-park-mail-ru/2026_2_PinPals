@@ -94,7 +94,7 @@ func (s *Server) ListPins(
 	if err != nil {
 		return nil, pinError(err, "failed to get pins")
 	}
-	return s.pinListResponse(page), nil
+	return s.toProtoPinList(page), nil
 }
 
 func (s *Server) GetPin(
@@ -112,7 +112,7 @@ func (s *Server) GetPin(
 	if err != nil {
 		return nil, pinError(err, "failed to get pin")
 	}
-	return s.pinWithAuthorResponse(pin), nil
+	return s.toProtoPinWithAuthor(pin), nil
 }
 
 func (s *Server) CreatePin(
@@ -160,7 +160,7 @@ func (s *Server) CreatePin(
 		_ = s.storage.Delete(filename)
 		return nil, pinError(err, "failed to create pin")
 	}
-	return s.pinResponse(pin), nil
+	return s.toProtoPin(pin), nil
 }
 
 func (s *Server) UpdatePin(
@@ -196,7 +196,7 @@ func (s *Server) UpdatePin(
 	if err != nil {
 		return nil, pinError(err, "update pin")
 	}
-	return s.pinResponse(pin), nil
+	return s.toProtoPin(pin), nil
 }
 
 func (s *Server) DeletePin(
@@ -237,11 +237,7 @@ func (s *Server) SearchPins(
 	if err != nil {
 		return nil, pinError(err, "invalid search parameters")
 	}
-	response := &pinv1.SearchPinsResponse{Pins: make([]*pinv1.PinResponse, 0, len(pins))}
-	for _, pin := range pins {
-		response.Pins = append(response.Pins, s.pinResponse(pin))
-	}
-	return response, nil
+	return toProtoSearchPins(pins, s.toProtoPin), nil
 }
 
 func (s *Server) SearchDesks(
@@ -263,7 +259,7 @@ func (s *Server) SearchDesks(
 	if err != nil {
 		return nil, pinError(err, "invalid search parameters")
 	}
-	return s.deskListResponse(desks), nil
+	return s.toProtoDeskList(desks), nil
 }
 
 func (s *Server) CreateDesk(
@@ -298,7 +294,7 @@ func (s *Server) CreateDesk(
 	if err != nil {
 		return nil, pinError(err, "Не удалось создать доску")
 	}
-	return s.deskResponse(desk, nil), nil
+	return s.toProtoDesk(desk, nil), nil
 }
 
 func (s *Server) ListOwnDesks(
@@ -313,7 +309,7 @@ func (s *Server) ListOwnDesks(
 	if err != nil {
 		return nil, pinError(err, "Не удалось получить доски")
 	}
-	return s.deskListResponse(desks), nil
+	return s.toProtoDeskList(desks), nil
 }
 
 func (s *Server) ListPublicDesks(
@@ -331,7 +327,7 @@ func (s *Server) ListPublicDesks(
 	if err != nil {
 		return nil, pinError(err, "Не удалось получить доски")
 	}
-	return s.deskListResponse(desks), nil
+	return s.toProtoDeskList(desks), nil
 }
 
 func (s *Server) GetDesk(
@@ -349,7 +345,7 @@ func (s *Server) GetDesk(
 	if err != nil {
 		return nil, pinError(err, "Не удалось получить доску")
 	}
-	return s.deskResponse(result.Desk, result.Pins), nil
+	return s.toProtoDesk(result.Desk, result.Pins), nil
 }
 
 func (s *Server) GetDeskPreview(
@@ -367,11 +363,7 @@ func (s *Server) GetDeskPreview(
 	if err != nil {
 		return nil, pinError(err, "Не удалось получить превью доски")
 	}
-	response := &pinv1.DeskPreviewResponse{Pins: make([]*pinv1.PinResponse, 0, len(pins))}
-	for _, pin := range pins {
-		response.Pins = append(response.Pins, s.pinResponse(pin))
-	}
-	return response, nil
+	return toProtoDeskPreview(pins, s.toProtoPin), nil
 }
 
 func (s *Server) UpdateDesk(
@@ -416,7 +408,7 @@ func (s *Server) UpdateDesk(
 	if err != nil {
 		return nil, pinError(err, "Не удалось изменить доску")
 	}
-	return s.deskResponse(desk, nil), nil
+	return s.toProtoDesk(desk, nil), nil
 }
 
 func (s *Server) DeleteDesk(
@@ -577,89 +569,6 @@ func (s *Server) GetImage(
 		ContentType: contentType,
 		ModifiedAt:  timestamppb.New(info.ModTime().UTC()),
 	}, nil
-}
-
-func (s *Server) pinResponse(pin domain.Pin) *pinv1.PinResponse {
-	return &pinv1.PinResponse{
-		PinId:       int32(pin.ID),
-		CreatorId:   int32(pin.CreatorID),
-		ImageUrl:    images.PublicURL(s.baseURL, pin.ImageURL),
-		Name:        pin.Name,
-		Description: copyString(pin.Description),
-		CreatedAt:   timestamppb.New(pin.CreatedAt),
-	}
-}
-
-func (s *Server) pinWithAuthorResponse(pin domain.PinWithAuthor) *pinv1.PinResponse {
-	response := s.pinResponse(pin.Pin)
-	if pin.Author.ID < 1 {
-		return response
-	}
-	author := &pinv1.AuthorResponse{
-		UserId:         int32(pin.Author.ID),
-		Name:           pin.Author.Name,
-		UserTag:        pin.Author.UserTag,
-		FollowersCount: pin.Author.FollowersCount,
-		IsSubscribed:   pin.Author.IsSubscribed,
-	}
-	if pin.Author.AvatarURL != nil {
-		avatarURL := images.PublicURL(s.baseURL, *pin.Author.AvatarURL)
-		author.AvatarUrl = &avatarURL
-	}
-	response.Author = author
-	return response
-}
-
-func (s *Server) pinListResponse(page domain.Page) *pinv1.PinListResponse {
-	response := &pinv1.PinListResponse{Pins: make([]*pinv1.PinResponse, 0, len(page.Pins))}
-	for _, pin := range page.Pins {
-		response.Pins = append(response.Pins, s.pinResponse(pin))
-	}
-	if page.NextCursor != nil {
-		response.NextCursor = &pinv1.PinCursor{
-			CreatedAt: timestamppb.New(page.NextCursor.CreatedAt),
-			Id:        int32(page.NextCursor.ID),
-		}
-	}
-	return response
-}
-
-func (s *Server) deskResponse(desk domain.Desk, pins []domain.Pin) *pinv1.DeskResponse {
-	response := &pinv1.DeskResponse{
-		DeskId:      int32(desk.ID),
-		CreatorId:   int32(desk.CreatorID),
-		Name:        desk.Name,
-		Description: copyString(desk.Description),
-		EntryStatus: int32(desk.EntryStatus),
-		CreatedAt:   timestamppb.New(desk.CreatedAt),
-	}
-	if desk.AvatarImgURL != nil {
-		avatarURL := images.PublicURL(s.baseURL, *desk.AvatarImgURL)
-		response.AvatarImgUrl = &avatarURL
-	}
-	if pins != nil {
-		response.Pins = make([]*pinv1.PinResponse, 0, len(pins))
-		for _, pin := range pins {
-			response.Pins = append(response.Pins, s.pinResponse(pin))
-		}
-	}
-	return response
-}
-
-func (s *Server) deskListResponse(desks []domain.Desk) *pinv1.DeskListResponse {
-	response := &pinv1.DeskListResponse{Desks: make([]*pinv1.DeskResponse, 0, len(desks))}
-	for _, desk := range desks {
-		response.Desks = append(response.Desks, s.deskResponse(desk, nil))
-	}
-	return response
-}
-
-func copyString(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	result := *value
-	return &result
 }
 
 func validImageFilename(filename string) bool {
