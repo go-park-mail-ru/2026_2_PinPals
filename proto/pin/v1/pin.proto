@@ -4,32 +4,196 @@ package pin.v1;
 
 option go_package = "2026_2_PinPals/gen/pin/v1;pinv1";
 
-import "google/protobuf/struct.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
 
 service PinService {
-  rpc ListPins(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc GetPin(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc CreatePin(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc UpdatePin(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc DeletePin(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc ListPins(ListPinsRequest) returns (PinListResponse);
+  rpc GetPin(GetPinRequest) returns (PinResponse);
+  rpc CreatePin(CreatePinRequest) returns (PinResponse);
+  rpc UpdatePin(UpdatePinRequest) returns (PinResponse);
+  rpc DeletePin(DeletePinRequest) returns (google.protobuf.Empty);
 
-  rpc SearchPins(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc SearchDesks(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc SearchPins(SearchPinsRequest) returns (SearchPinsResponse);
+  rpc SearchDesks(SearchDesksRequest) returns (DeskListResponse);
 
-  rpc CreateDesk(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc ListOwnDesks(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc ListPublicDesks(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc GetDesk(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc GetDeskPreview(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc UpdateDesk(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc DeleteDesk(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc CreateDesk(CreateDeskRequest) returns (DeskResponse);
+  rpc ListOwnDesks(ListOwnDesksRequest) returns (DeskListResponse);
+  rpc ListPublicDesks(ListPublicDesksRequest) returns (DeskListResponse);
+  rpc GetDesk(GetDeskRequest) returns (DeskResponse);
+  rpc GetDeskPreview(GetDeskPreviewRequest) returns (DeskPreviewResponse);
+  rpc UpdateDesk(UpdateDeskRequest) returns (DeskResponse);
+  rpc DeleteDesk(DeleteDeskRequest) returns (google.protobuf.Empty);
 
-  rpc AddPinToDesk(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc RemovePinFromDesk(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc AddPinToDesk(AddPinToDeskRequest) returns (google.protobuf.Empty);
+  rpc RemovePinFromDesk(RemovePinFromDeskRequest) returns (google.protobuf.Empty);
 
-  rpc AddLike(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc RemoveLike(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc GetLikeStats(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc AddLike(AddLikeRequest) returns (LikeStatsResponse);
+  rpc RemoveLike(RemoveLikeRequest) returns (LikeStatsResponse);
+  rpc GetLikeStats(GetLikeStatsRequest) returns (LikeStatsResponse);
 
-  rpc GetImage(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc GetImage(GetImageRequest) returns (GetImageResponse);
+}
+
+message PinCursor {
+  google.protobuf.Timestamp created_at = 1;
+  int32 id = 2;
+}
+
+message ListPinsRequest {
+  optional int32 limit = 1;
+  PinCursor cursor = 2;
+}
+
+message GetPinRequest {
+  int32 pin_id = 1;
+}
+
+message CreatePinRequest {
+  string name = 1;
+  optional string description = 2;
+  repeated string tags = 3;
+  bytes image_data = 4;
+}
+
+message UpdatePinRequest {
+  int32 pin_id = 1;
+  optional string name = 2;
+  optional string description = 3;
+  bool clear_description = 4;
+}
+
+message DeletePinRequest {
+  int32 pin_id = 1;
+}
+
+message SearchPinsRequest {
+  string query = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message SearchDesksRequest {
+  string query = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message PinResponse {
+  int32 pin_id = 1;
+  int32 creator_id = 2;
+  string image_url = 3;
+  string name = 4;
+  optional string description = 5;
+  google.protobuf.Timestamp created_at = 6;
+  AuthorResponse author = 7;
+}
+
+message AuthorResponse {
+  int32 user_id = 1;
+  string name = 2;
+  string user_tag = 3;
+  optional string avatar_url = 4;
+  int64 followers_count = 5;
+  bool is_subscribed = 6;
+}
+
+message PinListResponse {
+  repeated PinResponse pins = 1;
+  PinCursor next_cursor = 2;
+}
+
+message SearchPinsResponse {
+  repeated PinResponse pins = 1;
+}
+
+message CreateDeskRequest {
+  string name = 1;
+  optional string description = 2;
+  int32 entry_status = 3;
+  optional bytes avatar_data = 4;
+}
+
+message ListOwnDesksRequest {}
+
+message ListPublicDesksRequest {
+  int32 user_id = 1;
+}
+
+message GetDeskRequest {
+  int32 desk_id = 1;
+}
+
+message GetDeskPreviewRequest {
+  int32 desk_id = 1;
+}
+
+message UpdateDeskRequest {
+  int32 desk_id = 1;
+  optional string name = 2;
+  optional string description = 3;
+  bool clear_description = 4;
+  optional int32 entry_status = 5;
+  bool remove_avatar = 6;
+  optional bytes avatar_data = 7;
+}
+
+message DeleteDeskRequest {
+  int32 desk_id = 1;
+}
+
+message AddPinToDeskRequest {
+  int32 desk_id = 1;
+  int32 pin_id = 2;
+}
+
+message RemovePinFromDeskRequest {
+  int32 desk_id = 1;
+  int32 pin_id = 2;
+}
+
+message DeskResponse {
+  int32 desk_id = 1;
+  int32 creator_id = 2;
+  string name = 3;
+  optional string description = 4;
+  optional string avatar_img_url = 5;
+  int32 entry_status = 6;
+  google.protobuf.Timestamp created_at = 7;
+  repeated PinResponse pins = 8;
+}
+
+message DeskListResponse {
+  repeated DeskResponse desks = 1;
+}
+
+message DeskPreviewResponse {
+  repeated PinResponse pins = 1;
+}
+
+message AddLikeRequest {
+  int32 pin_id = 1;
+}
+
+message RemoveLikeRequest {
+  int32 pin_id = 1;
+}
+
+message GetLikeStatsRequest {
+  int32 pin_id = 1;
+}
+
+message LikeStatsResponse {
+  int64 likes_count = 1;
+  bool liked_by_me = 2;
+}
+
+message GetImageRequest {
+  string filename = 1;
+}
+
+message GetImageResponse {
+  bytes file_data = 1;
+  string content_type = 2;
+  google.protobuf.Timestamp modified_at = 3;
 }

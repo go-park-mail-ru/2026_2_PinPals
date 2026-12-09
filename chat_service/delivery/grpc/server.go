@@ -6,19 +6,18 @@ import (
 	"io"
 	"log/slog"
 	"sync"
-	"time"
 
 	"2026_2_PinPals/chat_service/domain"
 	"2026_2_PinPals/chat_service/usecase"
 	chatv1 "2026_2_PinPals/gen/chat/v1"
-	"2026_2_PinPals/pkg/grpcapi"
 	"2026_2_PinPals/pkg/grpcmiddleware"
 	"2026_2_PinPals/pkg/images"
 	"2026_2_PinPals/pkg/middleware"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/types/known/structpb"
+	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const streamBufferSize = 32
@@ -30,8 +29,7 @@ type Server struct {
 	tokens  *middleware.TokenManager
 	baseURL string
 	logger  *slog.Logger
-
-	hub *streamHub
+	hub     *streamHub
 }
 
 func NewServer(
@@ -43,7 +41,6 @@ func NewServer(
 	if logger == nil {
 		logger = slog.Default()
 	}
-
 	return &Server{
 		service: service,
 		tokens:  tokens,
@@ -55,311 +52,130 @@ func NewServer(
 
 func (s *Server) HasAccess(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		false,
-	)
+	request *chatv1.HasAccessRequest,
+) (*chatv1.HasAccessResponse, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, false)
 	if err != nil {
 		return nil, err
 	}
-
-	var input struct {
-		ChatID int `json:"chat_id"`
+	if request == nil || request.GetChatId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "некорректный ID чата")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.ChatID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"некорректный ID чата",
-		)
-	}
-
-	allowed, err := s.service.HasAccess(
-		ctx,
-		userID,
-		input.ChatID,
-	)
+	allowed, err := s.service.HasAccess(ctx, userID, int(request.GetChatId()))
 	if err != nil {
-		return nil, chatError(
-			err,
-			"не удалось проверить доступ к чату",
-		)
+		return nil, chatError(err, "не удалось проверить доступ к чату")
 	}
-
-	return grpcapi.Encode(
-		map[string]any{
-			"allowed": allowed,
-		},
-	)
+	return &chatv1.HasAccessResponse{Allowed: allowed}, nil
 }
 
 func (s *Server) CreateChat(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		true,
-	)
+	request *chatv1.CreateChatRequest,
+) (*chatv1.ChatResponse, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, true)
 	if err != nil {
 		return nil, err
 	}
-
-	var input struct {
-		UserID int `json:"user_id"`
+	if request == nil || request.GetUserId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "некорректный пользователь")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.UserID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"некорректный пользователь",
-		)
-	}
-
-	chat, err := s.service.CreateChat(
-		ctx,
-		userID,
-		input.UserID,
-	)
+	chat, err := s.service.CreateChat(ctx, userID, int(request.GetUserId()))
 	if err != nil {
-		return nil, chatError(
-			err,
-			"не удалось создать чат",
-		)
+		return nil, chatError(err, "не удалось создать чат")
 	}
-
-	return grpcapi.Encode(
-		s.chatResponse(chat),
-	)
+	return s.chatResponse(chat), nil
 }
 
 func (s *Server) ListChats(
 	ctx context.Context,
-	_ *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		false,
-	)
+	_ *chatv1.ListChatsRequest,
+) (*chatv1.ListChatsResponse, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, false)
 	if err != nil {
 		return nil, err
 	}
-
-	chats, err := s.service.ListChats(
-		ctx,
-		userID,
-	)
+	chats, err := s.service.ListChats(ctx, userID)
 	if err != nil {
-		return nil, chatError(
-			err,
-			"не удалось получить список чатов",
-		)
+		return nil, chatError(err, "не удалось получить список чатов")
 	}
-
-	response := make(
-		[]chatResponse,
-		0,
-		len(chats),
-	)
-
+	response := &chatv1.ListChatsResponse{Items: make([]*chatv1.ChatResponse, 0, len(chats))}
 	for _, chat := range chats {
-		response = append(
-			response,
-			s.chatResponse(chat),
-		)
+		response.Items = append(response.Items, s.chatResponse(chat))
 	}
-
-	return grpcapi.Encode(response)
+	return response, nil
 }
 
 func (s *Server) ListMessages(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		false,
-	)
+	request *chatv1.ListMessagesRequest,
+) (*chatv1.ListMessagesResponse, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, false)
 	if err != nil {
 		return nil, err
 	}
-
-	var input struct {
-		ChatID   int `json:"chat_id"`
-		Limit    int `json:"limit"`
-		BeforeID int `json:"before_id"`
+	if request == nil || request.GetChatId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "некорректные параметры запроса")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.ChatID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"некорректные параметры запроса",
-		)
+	limit := int(request.GetLimit())
+	if limit == 0 {
+		limit = 50
 	}
-
-	if input.Limit == 0 {
-		input.Limit = 50
-	}
-
-	messages, err := s.service.ListMessages(
-		ctx,
-		userID,
-		input.ChatID,
-		input.Limit,
-		input.BeforeID,
-	)
+	messages, err := s.service.ListMessages(ctx, userID, int(request.GetChatId()), limit, int(request.GetBeforeId()))
 	if err != nil {
-		return nil, chatError(
-			err,
-			"не удалось получить сообщения",
-		)
+		return nil, chatError(err, "не удалось получить сообщения")
 	}
-
-	response := make(
-		[]messageResponse,
-		0,
-		len(messages),
-	)
-
+	response := &chatv1.ListMessagesResponse{Items: make([]*chatv1.MessageResponse, 0, len(messages))}
 	for _, message := range messages {
-		response = append(
-			response,
-			messageResponseFromDomain(message),
-		)
+		response.Items = append(response.Items, messageResponseFromDomain(message))
 	}
-
-	return grpcapi.Encode(response)
+	return response, nil
 }
 
 func (s *Server) SendMessage(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		true,
-	)
+	request *chatv1.SendMessageRequest,
+) (*chatv1.MessageResponse, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, true)
 	if err != nil {
 		return nil, err
 	}
-
-	var input struct {
-		ChatID    int    `json:"chat_id"`
-		Body      string `json:"body"`
-		RelatedTo *int   `json:"related_to"`
+	if request == nil || request.GetChatId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "некорректное сообщение")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.ChatID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"некорректное сообщение",
-		)
+	var relatedTo *int
+	if request.RelatedTo != nil {
+		value := int(request.GetRelatedTo())
+		relatedTo = &value
 	}
-
-	message, err := s.service.CreateMessage(
-		ctx,
-		input.ChatID,
-		userID,
-		input.Body,
-		input.RelatedTo,
-	)
+	message, err := s.service.CreateMessage(ctx, int(request.GetChatId()), userID, request.GetBody(), relatedTo)
 	if err != nil {
-		return nil, chatError(
-			err,
-			"не удалось отправить сообщение",
-		)
+		return nil, chatError(err, "не удалось отправить сообщение")
 	}
-
-	s.hub.publish(
-		input.ChatID,
-		messageEvent(message),
-	)
-
-	return grpcapi.Encode(
-		messageResponseFromDomain(message),
-	)
+	s.hub.publish(int(request.GetChatId()), messageEvent(message))
+	return messageResponseFromDomain(message), nil
 }
 
 func (s *Server) DeleteMessage(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		true,
-	)
+	request *chatv1.DeleteMessageRequest,
+) (*emptypb.Empty, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, true)
 	if err != nil {
 		return nil, err
 	}
-
-	var input struct {
-		ChatID    int `json:"chat_id"`
-		MessageID int `json:"message_id"`
+	if request == nil || request.GetChatId() < 1 || request.GetMessageId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "некорректные параметры запроса")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.ChatID < 1 ||
-		input.MessageID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"некорректные идентификаторы",
-		)
+	if err := s.service.DeleteMessage(ctx, int(request.GetChatId()), int(request.GetMessageId()), userID); err != nil {
+		return nil, chatError(err, "не удалось удалить сообщение")
 	}
-
-	if err := s.service.DeleteMessage(
-		ctx,
-		input.ChatID,
-		input.MessageID,
-		userID,
-	); err != nil {
-		return nil, chatError(
-			err,
-			"не удалось удалить сообщение",
-		)
-	}
-
-	s.hub.publish(
-		input.ChatID,
-		deletedEvent(input.ChatID, input.MessageID),
-	)
-
-	return grpcapi.Encode(
-		map[string]any{"ok": true},
-	)
+	s.hub.publish(int(request.GetChatId()), deletedEvent(int(request.GetChatId()), int(request.GetMessageId())))
+	return &emptypb.Empty{}, nil
 }
 
-// Connect — двунаправленный gRPC-поток.
-// Первый кадр содержит chat_id.
-// Следующие кадры содержат события из WebSocket.
-func (s *Server) Connect(
-	stream chatv1.ChatService_ConnectServer,
-) error {
+func (s *Server) Connect(stream chatv1.ChatService_ConnectServer) error {
 	ctx := stream.Context()
-
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		false,
-	)
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, false)
 	if err != nil {
 		return err
 	}
@@ -368,59 +184,36 @@ func (s *Server) Connect(
 	if err != nil {
 		return err
 	}
-
-	var handshake struct {
-		ChatID int `json:"chat_id"`
+	handshake := initial.GetHandshake()
+	if handshake == nil || handshake.GetChatId() < 1 {
+		return status.Error(codes.InvalidArgument, "некорректный ID чата")
 	}
-
-	if err := grpcapi.Decode(initial, &handshake); err != nil ||
-		handshake.ChatID < 1 {
-		return status.Error(
-			codes.InvalidArgument,
-			"некорректный ID чата",
-		)
-	}
-
-	allowed, err := s.service.HasAccess(
-		ctx,
-		userID,
-		handshake.ChatID,
-	)
+	chatID := int(handshake.GetChatId())
+	allowed, err := s.service.HasAccess(ctx, userID, chatID)
 	if err != nil {
-		return chatError(
-			err,
-			"не удалось проверить доступ к чату",
-		)
+		return chatError(err, "не удалось проверить доступ к чату")
 	}
-
 	if !allowed {
-		return status.Error(
-			codes.NotFound,
-			"чат не найден",
-		)
+		return status.Error(codes.NotFound, "чат не найден")
 	}
 
 	streamContext, cancel := context.WithCancel(ctx)
 	defer cancel()
-
-	events, unsubscribe := s.hub.subscribe(
-		handshake.ChatID,
-		cancel,
-	)
+	events, unsubscribe := s.hub.subscribe(chatID, cancel)
 	defer unsubscribe()
 
-	incoming := make(chan *structpb.Struct, 1)
+	incoming := make(chan *chatv1.ChatClientFrame, 1)
 	receiveErr := make(chan error, 1)
-
 	go func() {
 		for {
 			message, recvErr := stream.Recv()
-
 			if recvErr != nil {
-				receiveErr <- recvErr
+				select {
+				case receiveErr <- recvErr:
+				case <-streamContext.Done():
+				}
 				return
 			}
-
 			select {
 			case incoming <- message:
 			case <-streamContext.Done():
@@ -433,35 +226,15 @@ func (s *Server) Connect(
 		select {
 		case <-streamContext.Done():
 			return streamContext.Err()
-
-		case err := <-receiveErr:
-			if errors.Is(err, context.Canceled) ||
-				errors.Is(err, io.EOF) {
+		case receiveError := <-receiveErr:
+			if errors.Is(receiveError, context.Canceled) || errors.Is(receiveError, io.EOF) {
 				return nil
 			}
-
-			return err
-
+			return receiveError
 		case request := <-incoming:
-			if err := s.handleStreamMessage(
-				ctx,
-				userID,
-				handshake.ChatID,
-				request,
-				stream,
-			); err != nil {
-				s.logger.WarnContext(
-					ctx,
-					"chat stream message rejected",
-					"chat_id",
-					handshake.ChatID,
-					"user_id",
-					userID,
-					"error",
-					err,
-				)
+			if err := s.handleStreamMessage(ctx, userID, chatID, request, stream); err != nil {
+				s.logger.WarnContext(ctx, "chat stream message rejected", "chat_id", chatID, "user_id", userID, "error", err)
 			}
-
 		case event := <-events:
 			if err := stream.Send(event); err != nil {
 				return err
@@ -474,224 +247,130 @@ func (s *Server) handleStreamMessage(
 	ctx context.Context,
 	userID int,
 	chatID int,
-	request *structpb.Struct,
+	request *chatv1.ChatClientFrame,
 	stream chatv1.ChatService_ConnectServer,
 ) error {
-	var input struct {
-		Type      string `json:"type"`
-		Body      string `json:"body"`
-		RelatedTo *int   `json:"related_to"`
+	if request == nil {
+		return s.sendStreamError(stream, "некорректный JSON")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil {
-		return s.sendStreamError(
-			stream,
-			"некорректный JSON",
-		)
-	}
-
-	if input.Type == "invalid_json" {
-		return s.sendStreamError(
-			stream,
-			"некорректный JSON",
-		)
-	}
-
-	if input.Type != "message" {
-		return s.sendStreamError(
-			stream,
-			"неподдерживаемый тип события",
-		)
-	}
-
-	message, err := s.service.CreateMessage(
-		ctx,
-		chatID,
-		userID,
-		input.Body,
-		input.RelatedTo,
-	)
-	if err != nil {
-		switch {
-		case errors.Is(err, domain.ErrValidation):
-			return s.sendStreamError(
-				stream,
-				"некорректное сообщение",
-			)
-
-		case errors.Is(err, domain.ErrMessageNotFound):
-			return s.sendStreamError(
-				stream,
-				"сообщение для ответа не найдено",
-			)
-
-		default:
-			return s.sendStreamError(
-				stream,
-				"не удалось отправить сообщение",
-			)
+	switch frame := request.GetFrame().(type) {
+	case *chatv1.ChatClientFrame_Message:
+		if frame.Message == nil {
+			return s.sendStreamError(stream, "некорректный JSON")
 		}
+		var relatedTo *int
+		if frame.Message.RelatedTo != nil {
+			value := int(frame.Message.GetRelatedTo())
+			relatedTo = &value
+		}
+		message, err := s.service.CreateMessage(ctx, chatID, userID, frame.Message.GetBody(), relatedTo)
+		if err != nil {
+			switch {
+			case errors.Is(err, domain.ErrValidation):
+				return s.sendStreamError(stream, "некорректное сообщение")
+			case errors.Is(err, domain.ErrMessageNotFound):
+				return s.sendStreamError(stream, "сообщение для ответа не найдено")
+			default:
+				return s.sendStreamError(stream, "не удалось отправить сообщение")
+			}
+		}
+		s.hub.publish(chatID, messageEvent(message))
+		return nil
+	case *chatv1.ChatClientFrame_Invalid:
+		return s.sendStreamError(stream, "некорректный JSON")
+	case *chatv1.ChatClientFrame_Unsupported:
+		if frame.Unsupported == nil {
+			return s.sendStreamError(stream, "неподдерживаемый тип события")
+		}
+		return s.sendStreamError(stream, "неподдерживаемый тип события")
+	default:
+		return s.sendStreamError(stream, "неподдерживаемый тип события")
 	}
-
-	s.hub.publish(
-		chatID,
-		messageEvent(message),
-	)
-
-	return nil
 }
 
-func (s *Server) sendStreamError(
-	stream chatv1.ChatService_ConnectServer,
-	message string,
-) error {
-	payload, err := grpcapi.Struct(
-		map[string]any{
-			"type":  "error",
-			"error": message,
-		},
-	)
-	if err != nil {
-		return err
-	}
-
-	return stream.Send(payload)
+func (s *Server) sendStreamError(stream chatv1.ChatService_ConnectServer, message string) error {
+	return stream.Send(&chatv1.ChatServerFrame{
+		Event: &chatv1.ChatServerFrame_Error{Error: &chatv1.ChatErrorEvent{Error: message}},
+	})
 }
 
-func (s *Server) chatResponse(
-	chat domain.Chat,
-) chatResponse {
-	participant := chat.Participant
-
-	if participant.AvatarURL != nil {
-		publicURL := images.PublicURL(
-			s.baseURL,
-			*participant.AvatarURL,
-		)
-
-		participant.AvatarURL = &publicURL
+func (s *Server) chatResponse(chat domain.Chat) *chatv1.ChatResponse {
+	participant := &chatv1.ParticipantResponse{
+		UserId:  int32(chat.Participant.ID),
+		Name:    chat.Participant.Name,
+		UserTag: chat.Participant.UserTag,
 	}
-
-	response := chatResponse{
-		ID:          chat.ID,
+	if chat.Participant.AvatarURL != nil {
+		avatarURL := images.PublicURL(s.baseURL, *chat.Participant.AvatarURL)
+		participant.AvatarUrl = &avatarURL
+	}
+	response := &chatv1.ChatResponse{
+		ChatId:      int32(chat.ID),
 		Name:        chat.Name,
 		Participant: participant,
-		CreatedAt:   chat.CreatedAt,
-		UpdatedAt:   chat.UpdatedAt,
+		CreatedAt:   timestamppb.New(chat.CreatedAt),
+		UpdatedAt:   timestamppb.New(chat.UpdatedAt),
 	}
-
 	if chat.LastMessage != nil {
-		message := messageResponseFromDomain(
-			*chat.LastMessage,
-		)
-
-		response.LastMessage = &message
+		response.LastMessage = messageResponseFromDomain(*chat.LastMessage)
 	}
-
 	return response
 }
 
-type chatResponse struct {
-	ID          int                `json:"chat_id"`
-	Name        string             `json:"name"`
-	Participant domain.Participant `json:"participant"`
-	LastMessage *messageResponse   `json:"last_message,omitempty"`
-	CreatedAt   time.Time          `json:"created_at"`
-	UpdatedAt   time.Time          `json:"updated_at"`
-}
-
-type messageResponse struct {
-	ID         int        `json:"message_id"`
-	ChatID     int        `json:"chat_id"`
-	AuthorID   int        `json:"author_id"`
-	AuthorName string     `json:"author_name"`
-	AuthorTag  string     `json:"author_tag"`
-	Body       string     `json:"body"`
-	RelatedTo  *int       `json:"related_to,omitempty"`
-	CreatedAt  time.Time  `json:"created_at"`
-	DeletedAt  *time.Time `json:"deleted_at,omitempty"`
-}
-
-func messageResponseFromDomain(
-	message domain.MessageView,
-) messageResponse {
-	return messageResponse{
-		ID:         message.ID,
-		ChatID:     message.ChatID,
-		AuthorID:   message.AuthorID,
+func messageResponseFromDomain(message domain.MessageView) *chatv1.MessageResponse {
+	response := &chatv1.MessageResponse{
+		MessageId:  int32(message.ID),
+		ChatId:     int32(message.ChatID),
+		AuthorId:   int32(message.AuthorID),
 		AuthorName: message.AuthorName,
 		AuthorTag:  message.AuthorTag,
 		Body:       message.Body,
-		RelatedTo:  message.RelatedTo,
-		CreatedAt:  message.CreatedAt,
-		DeletedAt:  message.DeletedAt,
+		CreatedAt:  timestamppb.New(message.CreatedAt),
+	}
+	if message.RelatedTo != nil {
+		relatedTo := int32(*message.RelatedTo)
+		response.RelatedTo = &relatedTo
+	}
+	if message.DeletedAt != nil {
+		response.DeletedAt = timestamppb.New(*message.DeletedAt)
+	}
+	return response
+}
+
+func messageEvent(message domain.MessageView) *chatv1.ChatServerFrame {
+	return &chatv1.ChatServerFrame{
+		Event: &chatv1.ChatServerFrame_Message{Message: &chatv1.ChatMessageEvent{Message: messageResponseFromDomain(message)}},
 	}
 }
 
-func messageEvent(
-	message domain.MessageView,
-) *structpb.Struct {
-	payload, _ := grpcapi.Struct(
-		map[string]any{
-			"type":    "message",
-			"message": messageResponseFromDomain(message),
-		},
-	)
-
-	return payload
-}
-
-func deletedEvent(
-	chatID int,
-	messageID int,
-) *structpb.Struct {
-	payload, _ := grpcapi.Struct(
-		map[string]any{
-			"type":       "message_deleted",
-			"chat_id":    chatID,
-			"message_id": messageID,
-		},
-	)
-
-	return payload
+func deletedEvent(chatID, messageID int) *chatv1.ChatServerFrame {
+	return &chatv1.ChatServerFrame{
+		Event: &chatv1.ChatServerFrame_MessageDeleted{MessageDeleted: &chatv1.ChatMessageDeletedEvent{
+			ChatId:    int32(chatID),
+			MessageId: int32(messageID),
+		}},
+	}
 }
 
 func chatError(err error, fallback string) error {
 	switch {
 	case errors.Is(err, domain.ErrValidation):
-		return status.Error(
-			codes.InvalidArgument,
-			"некорректные данные",
-		)
-
+		return status.Error(codes.InvalidArgument, "некорректные данные")
 	case errors.Is(err, domain.ErrUserNotFound):
-		return status.Error(
-			codes.NotFound,
-			"пользователь не найден",
-		)
-
-	case errors.Is(err, domain.ErrChatNotFound),
-		errors.Is(err, domain.ErrMessageNotFound):
-		return status.Error(
-			codes.NotFound,
-			"чат или сообщение не найдено",
-		)
-
+		return status.Error(codes.NotFound, "пользователь не найден")
+	case errors.Is(err, domain.ErrChatNotFound), errors.Is(err, domain.ErrMessageNotFound):
+		return status.Error(codes.NotFound, "чат или сообщение не найдено")
 	default:
-		return status.Error(
-			codes.Internal,
-			fallback,
-		)
+		return status.Error(codes.Internal, fallback)
 	}
 }
 
-// CloseAll останавливает все активные потоки при завершении сервиса.
 func (s *Server) CloseAll() {
 	s.hub.CloseAll()
 }
 
 type streamSubscriber struct {
-	events chan *structpb.Struct
+	events chan *chatv1.ChatServerFrame
 	cancel context.CancelFunc
 }
 
@@ -701,75 +380,38 @@ type streamHub struct {
 }
 
 func newStreamHub() *streamHub {
-	return &streamHub{
-		rooms: make(
-			map[int]map[*streamSubscriber]struct{},
-		),
-	}
+	return &streamHub{rooms: make(map[int]map[*streamSubscriber]struct{})}
 }
 
-func (h *streamHub) subscribe(
-	chatID int,
-	cancel context.CancelFunc,
-) (<-chan *structpb.Struct, func()) {
-	subscriber := &streamSubscriber{
-		events: make(chan *structpb.Struct, streamBufferSize),
-		cancel: cancel,
-	}
-
+func (h *streamHub) subscribe(chatID int, cancel context.CancelFunc) (<-chan *chatv1.ChatServerFrame, func()) {
+	subscriber := &streamSubscriber{events: make(chan *chatv1.ChatServerFrame, streamBufferSize), cancel: cancel}
 	h.mu.Lock()
-
 	if h.rooms[chatID] == nil {
-		h.rooms[chatID] = make(
-			map[*streamSubscriber]struct{},
-		)
+		h.rooms[chatID] = make(map[*streamSubscriber]struct{})
 	}
-
 	h.rooms[chatID][subscriber] = struct{}{}
-
 	h.mu.Unlock()
-
 	return subscriber.events, func() {
 		h.mu.Lock()
-
 		delete(h.rooms[chatID], subscriber)
-
 		if len(h.rooms[chatID]) == 0 {
 			delete(h.rooms, chatID)
 		}
-
 		h.mu.Unlock()
 	}
 }
 
-func (h *streamHub) publish(
-	chatID int,
-	event *structpb.Struct,
-) {
+func (h *streamHub) publish(chatID int, event *chatv1.ChatServerFrame) {
 	h.mu.RLock()
-
-	subscribers := make(
-		[]*streamSubscriber,
-		0,
-		len(h.rooms[chatID]),
-	)
-
+	subscribers := make([]*streamSubscriber, 0, len(h.rooms[chatID]))
 	for subscriber := range h.rooms[chatID] {
-		subscribers = append(
-			subscribers,
-			subscriber,
-		)
+		subscribers = append(subscribers, subscriber)
 	}
-
 	h.mu.RUnlock()
-
 	for _, subscriber := range subscribers {
 		select {
 		case subscriber.events <- event:
-
 		default:
-			// Отключаем медленного потребителя,
-			// а не теряем сообщения бесконтрольно.
 			subscriber.cancel()
 		}
 	}
@@ -777,23 +419,13 @@ func (h *streamHub) publish(
 
 func (h *streamHub) CloseAll() {
 	h.mu.RLock()
-
-	subscribers := make(
-		[]*streamSubscriber,
-		0,
-	)
-
+	subscribers := make([]*streamSubscriber, 0)
 	for _, room := range h.rooms {
 		for subscriber := range room {
-			subscribers = append(
-				subscribers,
-				subscriber,
-			)
+			subscribers = append(subscribers, subscriber)
 		}
 	}
-
 	h.mu.RUnlock()
-
 	for _, subscriber := range subscribers {
 		subscriber.cancel()
 	}

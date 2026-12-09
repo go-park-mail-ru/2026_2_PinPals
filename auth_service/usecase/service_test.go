@@ -173,9 +173,25 @@ func TestRegister(t *testing.T) {
 		Password:  "password123",
 	}
 
-	user, err := service.Register(context.Background(), input)
+	var issuedUserID int
+	response, err := service.Register(
+		context.Background(),
+		input,
+		func(userID int) (string, error) {
+			issuedUserID = userID
+			return "jwt-token", nil
+		},
+	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+
+	user := response.User
+	if response.Token != "jwt-token" {
+		t.Fatalf("unexpected token: %q", response.Token)
+	}
+	if issuedUserID != user.ID {
+		t.Fatalf("token issued for user %d, want %d", issuedUserID, user.ID)
 	}
 
 	if user.Name != "Alex" {
@@ -218,6 +234,36 @@ func TestRegisterRepositoryError(t *testing.T) {
 			UserTag:   "alex",
 			BirthDate: time.Date(2004, 7, 21, 0, 0, 0, 0, time.UTC),
 			Password:  "password123",
+		},
+		func(_ int) (string, error) {
+			t.Fatal("token issuer must not be called when user creation fails")
+			return "", nil
+		},
+	)
+
+	if !errors.Is(err, expectedErr) {
+		t.Fatalf("expected %v, got %v", expectedErr, err)
+	}
+}
+
+func TestRegisterTokenIssueError(t *testing.T) {
+	expectedErr := errors.New("token error")
+	repo := &fakeAuthRepository{}
+	service := NewService(repo)
+
+	_, err := service.Register(
+		context.Background(),
+		domain.RegisterInput{
+			Name:      "Alex",
+			UserTag:   "alex",
+			BirthDate: time.Date(2004, 7, 21, 0, 0, 0, 0, time.UTC),
+			Password:  "password123",
+		},
+		func(userID int) (string, error) {
+			if userID != repo.user.ID {
+				t.Fatalf("token issued for user %d, want %d", userID, repo.user.ID)
+			}
+			return "", expectedErr
 		},
 	)
 

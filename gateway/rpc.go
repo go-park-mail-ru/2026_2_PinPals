@@ -8,23 +8,22 @@ import (
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/types/known/structpb"
 )
 
-func (h *Handler) call(
+func callRPC[Request any, Response any](
+	h *Handler,
 	w http.ResponseWriter,
 	r *http.Request,
-	invoke func(context.Context) (*structpb.Struct, error),
-) (*structpb.Struct, bool) {
+	request *Request,
+	invoke func(context.Context, *Request) (*Response, error),
+) (*Response, bool) {
 	ctx, cancel := h.rpcContext(r)
 	defer cancel()
-
-	response, err := invoke(ctx)
+	response, err := invoke(ctx, request)
 	if err != nil {
 		h.writeGRPCError(w, r, err)
 		return nil, false
 	}
-
 	return response, true
 }
 
@@ -139,31 +138,7 @@ func (h *Handler) writeGRPCError(
 		}
 	}
 
-	// Обычные ошибки продолжают возвращаться как раньше.
 	writeError(w, statusCode, message)
-}
-
-func writeRPCJSON(w http.ResponseWriter, statusCode int, response *structpb.Struct) {
-	if response == nil {
-		writeJSON(w, statusCode, map[string]any{})
-		return
-	}
-
-	writeJSON(w, statusCode, response.AsMap())
-}
-
-func writeRPCItems(w http.ResponseWriter, statusCode int, response *structpb.Struct) {
-	if response == nil {
-		writeJSON(w, statusCode, []any{})
-		return
-	}
-
-	items, exists := response.AsMap()["items"]
-	if !exists || items == nil {
-		items = []any{}
-	}
-
-	writeJSON(w, statusCode, items)
 }
 
 func writeJSON(w http.ResponseWriter, statusCode int, value any) {

@@ -27,11 +27,23 @@ func TestRegisterCreatesUserInRepository(t *testing.T) {
 			return domain.User{ID: 1, Name: got.Name, UserTag: got.UserTag}, nil
 		},
 	)
-	got, err := NewService(repo).Register(context.Background(), input)
+	got, err := NewService(repo).Register(
+		context.Background(),
+		input,
+		func(userID int) (string, error) {
+			if userID != 1 {
+				t.Fatalf("token issued for unexpected user ID: %d", userID)
+			}
+			return "jwt-token", nil
+		},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ID != 1 {
-		t.Fatalf("expected ID 1, got %d", got.ID)
+	if got.User.ID != 1 {
+		t.Fatalf("expected ID 1, got %d", got.User.ID)
+	}
+	if got.Token != "jwt-token" {
+		t.Fatalf("expected jwt-token, got %q", got.Token)
 	}
 }

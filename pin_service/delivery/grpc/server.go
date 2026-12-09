@@ -3,8 +3,6 @@ package grpc
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -12,20 +10,19 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	pinv1 "2026_2_PinPals/gen/pin/v1"
 	"2026_2_PinPals/pin_service/domain"
 	"2026_2_PinPals/pin_service/usecase"
-	"2026_2_PinPals/pkg/grpcapi"
 	"2026_2_PinPals/pkg/grpcmiddleware"
 	"2026_2_PinPals/pkg/images"
 	"2026_2_PinPals/pkg/middleware"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/types/known/structpb"
+	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type Server struct {
@@ -70,1391 +67,608 @@ func NewServer(
 	}
 }
 
-type pinResponse struct {
-	ID          int             `json:"pin_id"`
-	CreatorID   int             `json:"creator_id"`
-	ImageURL    string          `json:"image_url"`
-	Name        string          `json:"name"`
-	Description *string         `json:"description,omitempty"`
-	CreatedAt   time.Time       `json:"created_at"`
-	Author      *authorResponse `json:"author,omitempty"`
-}
-
-type authorResponse struct {
-	ID             int     `json:"user_id"`
-	Name           string  `json:"name"`
-	UserTag        string  `json:"user_tag"`
-	AvatarURL      *string `json:"avatar_url,omitempty"`
-	FollowersCount int64   `json:"followers_count"`
-	IsSubscribed   bool    `json:"is_subscribed"`
-}
-
-type cursorResponse struct {
-	CreatedAt time.Time `json:"created_at"`
-	ID        int       `json:"id"`
-}
-
-type deskResponse struct {
-	ID           int           `json:"desk_id"`
-	CreatorID    int           `json:"creator_id"`
-	Name         string        `json:"name"`
-	Description  *string       `json:"description,omitempty"`
-	AvatarImgURL *string       `json:"avatar_img_url,omitempty"`
-	EntryStatus  int16         `json:"entry_status"`
-	CreatedAt    time.Time     `json:"created_at"`
-	Pins         []pinResponse `json:"pins,omitempty"`
-}
-
-type pinListResponse struct {
-	Pins       []pinResponse   `json:"pins"`
-	NextCursor *cursorResponse `json:"next_cursor,omitempty"`
-}
-
-type pinSearchResponse struct {
-	Pins []pinResponse `json:"pins"`
-}
-
-type deskListResponse struct {
-	Desks []deskResponse `json:"desks"`
-}
-
-type deskPreviewResponse struct {
-	Pins []pinResponse `json:"pins"`
-}
-
-type listPinsRequest struct {
-	Limit  *int `json:"limit"`
-	Cursor *struct {
-		CreatedAt time.Time `json:"created_at"`
-		ID        int       `json:"id"`
-	} `json:"cursor"`
-}
-
-func validateListPinsRequest(input listPinsRequest) error {
-	if input.Limit != nil {
-		if *input.Limit < 1 || *input.Limit > 100 {
-			return status.Error(
-				codes.InvalidArgument,
-				"invalid pagination",
-			)
-		}
-	}
-
-	if input.Cursor != nil {
-		if input.Cursor.CreatedAt.IsZero() || input.Cursor.ID < 1 {
-			return status.Error(
-				codes.InvalidArgument,
-				"invalid pagination",
-			)
-		}
-	}
-
-	return nil
-}
-
-type createPinRequest struct {
-	Name        string   `json:"name"`
-	Description *string  `json:"description,omitempty"`
-	Tags        []string `json:"tags,omitempty"`
-	FileData    string   `json:"file_data"`
-}
-
-type updatePinRequest struct {
-	Name        *string         `json:"name,omitempty"`
-	Description json.RawMessage `json:"description,omitempty"`
-}
-
-type searchRequest struct {
-	Query  string `json:"q"`
-	Limit  int    `json:"limit"`
-	Offset int    `json:"offset"`
-}
-
-type createDeskRequest struct {
-	Name        string  `json:"name"`
-	Description *string `json:"description"`
-	EntryStatus int16   `json:"entry_status"`
-	FileData    string  `json:"file_data,omitempty"`
-}
-
-type updateDeskRequest struct {
-	Name         *string         `json:"name,omitempty"`
-	Description  json.RawMessage `json:"description,omitempty"`
-	EntryStatus  *int16          `json:"entry_status,omitempty"`
-	RemoveAvatar bool            `json:"remove_avatar,omitempty"`
-	FileData     string          `json:"file_data,omitempty"`
-}
-
 func (s *Server) ListPins(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	var input listPinsRequest
-
-	if err := grpcapi.Decode(request, &input); err != nil {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"invalid pagination",
-		)
+	request *pinv1.ListPinsRequest,
+) (*pinv1.PinListResponse, error) {
+	if request == nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid pagination")
 	}
-
-	if err := validateListPinsRequest(input); err != nil {
-		return nil, err
-	}
-
 	limit := 20
-
-	if input.Limit != nil {
-		limit = *input.Limit
+	if request.Limit != nil {
+		limit = int(request.GetLimit())
+		if limit < 1 || limit > 100 {
+			return nil, status.Error(codes.InvalidArgument, "invalid pagination")
+		}
 	}
 
 	var cursor *domain.Cursor
-
-	if input.Cursor != nil {
-		cursor = &domain.Cursor{
-			CreatedAt: input.Cursor.CreatedAt,
-			ID:        input.Cursor.ID,
+	if request.Cursor != nil {
+		if request.Cursor.CreatedAt == nil || request.Cursor.CreatedAt.CheckValid() != nil || request.Cursor.GetId() < 1 {
+			return nil, status.Error(codes.InvalidArgument, "invalid pagination")
 		}
+		cursor = &domain.Cursor{CreatedAt: request.Cursor.CreatedAt.AsTime(), ID: int(request.Cursor.GetId())}
 	}
 
 	page, err := s.pins.List(ctx, limit, cursor)
 	if err != nil {
 		return nil, pinError(err, "failed to get pins")
 	}
-
-	return grpcapi.Encode(s.pinListResponse(page))
+	return s.pinListResponse(page), nil
 }
 
 func (s *Server) GetPin(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	var input struct {
-		PinID int `json:"pin_id"`
+	request *pinv1.GetPinRequest,
+) (*pinv1.PinResponse, error) {
+	if request == nil || request.GetPinId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "invalid pin id")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.PinID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"invalid pin id",
-		)
-	}
-
-	viewerID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		true,
-		false,
-	)
+	viewerID, err := grpcmiddleware.UserID(ctx, s.tokens, true, false)
 	if err != nil {
 		return nil, err
 	}
-
-	pin, err := s.pins.GetByID(
-		ctx,
-		input.PinID,
-		viewerID,
-	)
+	pin, err := s.pins.GetByID(ctx, int(request.GetPinId()), viewerID)
 	if err != nil {
 		return nil, pinError(err, "failed to get pin")
 	}
-
-	return grpcapi.Encode(
-		s.pinWithAuthorResponse(pin),
-	)
+	return s.pinWithAuthorResponse(pin), nil
 }
 
 func (s *Server) CreatePin(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		true,
-	)
+	request *pinv1.CreatePinRequest,
+) (*pinv1.PinResponse, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, true)
 	if err != nil {
 		return nil, err
 	}
-
-	var input createPinRequest
-
-	if err := grpcapi.Decode(request, &input); err != nil {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"invalid pin data",
-		)
+	if request == nil || strings.TrimSpace(request.GetName()) == "" || utf8.RuneCountInString(strings.TrimSpace(request.GetName())) > 255 || len(request.GetImageData()) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "invalid pin data")
 	}
-
 	if s.storage == nil {
-		return nil, status.Error(
-			codes.Internal,
-			"image storage is not configured",
-		)
+		return nil, status.Error(codes.Internal, "image storage is not configured")
+	}
+	if len(request.GetImageData()) > int(images.MaxUploadSize) {
+		return nil, status.Error(codes.ResourceExhausted, "request body too large")
 	}
 
-	if strings.TrimSpace(input.Name) == "" ||
-		utf8.RuneCountInString(strings.TrimSpace(input.Name)) > 255 ||
-		input.FileData == "" {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"invalid pin data",
-		)
-	}
-
-	imageData, err := base64.StdEncoding.DecodeString(
-		input.FileData,
-	)
-	if err != nil {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"invalid image data",
-		)
-	}
-
-	if len(imageData) > int(images.MaxUploadSize) {
-		return nil, status.Error(
-			codes.ResourceExhausted,
-			"request body too large",
-		)
-	}
-
-	filename, err := s.storage.Save(
-		bytes.NewReader(imageData),
-	)
+	filename, err := s.storage.Save(bytes.NewReader(request.GetImageData()))
 	if err != nil {
 		if errors.Is(err, images.ErrImageTooLarge) {
-			return nil, status.Error(
-				codes.ResourceExhausted,
-				"изображение превышает 10 МиБ",
-			)
+			return nil, status.Error(codes.ResourceExhausted, "изображение превышает 10 МиБ")
 		}
-
 		if errors.Is(err, images.ErrInvalidImage) {
-			return nil, status.Error(
-				codes.InvalidArgument,
-				"недопустимый формат изображения",
-			)
+			return nil, status.Error(codes.InvalidArgument, "недопустимый формат изображения")
 		}
-
-		s.logger.ErrorContext(
-			ctx,
-			"failed to store pin image",
-			"error",
-			err,
-		)
-
-		return nil, status.Error(
-			codes.Internal,
-			"не удалось сохранить изображение",
-		)
+		s.logger.ErrorContext(ctx, "failed to store pin image", "error", err)
+		return nil, status.Error(codes.Internal, "не удалось сохранить изображение")
 	}
 
-	pin, err := s.pins.Create(
-		ctx,
-		userID,
-		domain.CreatePinInput{
-			ImageURL:    filename,
-			Name:        input.Name,
-			Description: input.Description,
-			Tags:        input.Tags,
-		},
-	)
-
+	var description *string
+	if request.Description != nil {
+		value := request.GetDescription()
+		description = &value
+	}
+	pin, err := s.pins.Create(ctx, userID, domain.CreatePinInput{
+		ImageURL:    filename,
+		Name:        request.GetName(),
+		Description: description,
+		Tags:        request.GetTags(),
+	})
 	if err != nil {
 		_ = s.storage.Delete(filename)
 		return nil, pinError(err, "failed to create pin")
 	}
-
-	return grpcapi.Encode(s.pinResponse(pin))
+	return s.pinResponse(pin), nil
 }
 
 func (s *Server) UpdatePin(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		true,
-	)
+	request *pinv1.UpdatePinRequest,
+) (*pinv1.PinResponse, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, true)
 	if err != nil {
 		return nil, err
 	}
-
-	var input struct {
-		PinID       int             `json:"pin_id"`
-		Name        *string         `json:"name"`
-		Description json.RawMessage `json:"description"`
+	if request == nil || request.GetPinId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "invalid pin id")
+	}
+	if request.GetClearDescription() && request.Description != nil || request.Description != nil && strings.TrimSpace(request.GetDescription()) == "" {
+		return nil, status.Error(codes.InvalidArgument, "invalid pin data")
 	}
 
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.PinID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"invalid pin id",
-		)
+	var name *string
+	if request.Name != nil {
+		value := request.GetName()
+		name = &value
 	}
-
-	updateRequest := updatePinRequest{
-		Name:        input.Name,
-		Description: input.Description,
+	var description *string
+	descriptionSet := request.GetClearDescription() || request.Description != nil
+	if request.Description != nil {
+		value := request.GetDescription()
+		description = &value
 	}
-
-	update, descriptionSet, err := updateRequest.toDomain()
-	if err != nil {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"invalid pin data",
-		)
-	}
-
-	pin, err := s.pins.Update(
-		ctx,
-		userID,
-		input.PinID,
-		update,
-		descriptionSet,
-	)
+	pin, err := s.pins.Update(ctx, userID, int(request.GetPinId()), domain.UpdatePinInput{
+		Name:        name,
+		Description: description,
+	}, descriptionSet)
 	if err != nil {
 		return nil, pinError(err, "update pin")
 	}
-
-	return grpcapi.Encode(s.pinResponse(pin))
+	return s.pinResponse(pin), nil
 }
 
 func (s *Server) DeletePin(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		true,
-	)
+	request *pinv1.DeletePinRequest,
+) (*emptypb.Empty, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, true)
 	if err != nil {
 		return nil, err
 	}
-
-	var input struct {
-		PinID int `json:"pin_id"`
+	if request == nil || request.GetPinId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "invalid pin id")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.PinID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"invalid pin id",
-		)
-	}
-
-	pin, err := s.pins.Delete(
-		ctx,
-		userID,
-		input.PinID,
-	)
+	pin, err := s.pins.Delete(ctx, userID, int(request.GetPinId()))
 	if err != nil {
 		return nil, pinError(err, "delete pin")
 	}
-
-	if s.storage != nil &&
-		images.IsStoredFilename(pin.ImageURL) {
+	if s.storage != nil && images.IsStoredFilename(pin.ImageURL) {
 		if err := s.storage.Delete(pin.ImageURL); err != nil {
-			s.logger.ErrorContext(
-				ctx,
-				"failed to delete pin image",
-				"pin_id",
-				input.PinID,
-				"error",
-				err,
-			)
+			s.logger.ErrorContext(ctx, "failed to delete pin image", "pin_id", request.GetPinId(), "error", err)
 		}
 	}
-
-	return grpcapi.Encode(
-		map[string]any{"ok": true},
-	)
+	return &emptypb.Empty{}, nil
 }
 
 func (s *Server) SearchPins(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	var input searchRequest
-
-	if err := grpcapi.Decode(request, &input); err != nil {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"invalid search parameters",
-		)
+	request *pinv1.SearchPinsRequest,
+) (*pinv1.SearchPinsResponse, error) {
+	if request == nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid search parameters")
 	}
-
-	if input.Limit == 0 {
-		input.Limit = 20
+	limit := int(request.GetLimit())
+	if limit == 0 {
+		limit = 20
 	}
-
-	pins, err := s.search.SearchPins(
-		ctx,
-		input.Query,
-		input.Limit,
-		input.Offset,
-	)
+	pins, err := s.search.SearchPins(ctx, request.GetQuery(), limit, int(request.GetOffset()))
 	if err != nil {
-		return nil, pinError(
-			err,
-			"invalid search parameters",
-		)
+		return nil, pinError(err, "invalid search parameters")
 	}
-
-	result := pinSearchResponse{
-		Pins: make([]pinResponse, len(pins)),
+	response := &pinv1.SearchPinsResponse{Pins: make([]*pinv1.PinResponse, 0, len(pins))}
+	for _, pin := range pins {
+		response.Pins = append(response.Pins, s.pinResponse(pin))
 	}
-
-	for i, pin := range pins {
-		result.Pins[i] = s.pinResponse(pin)
-	}
-
-	return grpcapi.Encode(result)
+	return response, nil
 }
 
 func (s *Server) SearchDesks(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	var input searchRequest
-
-	if err := grpcapi.Decode(request, &input); err != nil {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"invalid search parameters",
-		)
+	request *pinv1.SearchDesksRequest,
+) (*pinv1.DeskListResponse, error) {
+	if request == nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid search parameters")
 	}
-
-	if input.Limit == 0 {
-		input.Limit = 20
+	limit := int(request.GetLimit())
+	if limit == 0 {
+		limit = 20
 	}
-
-	visitorID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		true,
-		false,
-	)
+	visitorID, err := grpcmiddleware.UserID(ctx, s.tokens, true, false)
 	if err != nil {
 		return nil, err
 	}
-
-	desks, err := s.search.SearchDesks(
-		ctx,
-		input.Query,
-		input.Limit,
-		input.Offset,
-		visitorID,
-	)
+	desks, err := s.search.SearchDesks(ctx, request.GetQuery(), limit, int(request.GetOffset()), visitorID)
 	if err != nil {
-		return nil, pinError(
-			err,
-			"invalid search parameters",
-		)
+		return nil, pinError(err, "invalid search parameters")
 	}
-
-	return grpcapi.Encode(
-		s.deskListResponse(desks),
-	)
+	return s.deskListResponse(desks), nil
 }
 
 func (s *Server) CreateDesk(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		true,
-	)
+	request *pinv1.CreateDeskRequest,
+) (*pinv1.DeskResponse, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, true)
 	if err != nil {
 		return nil, err
 	}
-
-	var input createDeskRequest
-
-	if err := grpcapi.Decode(request, &input); err != nil {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"Некорректные данные доски",
-		)
+	if request == nil || utf8.RuneCountInString(request.GetName()) > 255 || request.GetEntryStatus() < 0 || request.GetEntryStatus() > 2 || (request.Description != nil && utf8.RuneCountInString(request.GetDescription()) > 2000) {
+		return nil, status.Error(codes.InvalidArgument, "Некорректные данные доски")
 	}
-
-	if utf8.RuneCountInString(input.Name) > 255 ||
-		input.EntryStatus < 0 ||
-		input.EntryStatus > 2 ||
-		(input.Description != nil &&
-			utf8.RuneCountInString(*input.Description) > 2000) {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"Некорректные данные доски",
-		)
+	if len(request.GetAvatarData()) > int(images.MaxUploadSize) {
+		return nil, status.Error(codes.ResourceExhausted, "Размер изображения не должен превышать 10 МиБ")
 	}
-
+	var description *string
+	if request.Description != nil {
+		value := request.GetDescription()
+		description = &value
+	}
 	var avatar io.Reader
-
-	if input.FileData != "" {
-		avatarData, err := base64.StdEncoding.DecodeString(
-			input.FileData,
-		)
-		if err != nil {
-			return nil, status.Error(
-				codes.InvalidArgument,
-				"Некорректный файл аватара",
-			)
-		}
-
-		if len(avatarData) > int(images.MaxUploadSize) {
-			return nil, status.Error(
-				codes.ResourceExhausted,
-				"Размер изображения не должен превышать 10 МиБ",
-			)
-		}
-
-		avatar = bytes.NewReader(avatarData)
+	if len(request.GetAvatarData()) > 0 {
+		avatar = bytes.NewReader(request.GetAvatarData())
 	}
-
-	desk, err := s.desks.Create(
-		ctx,
-		userID,
-		domain.CreateDeskInput{
-			Name:        input.Name,
-			Description: input.Description,
-			EntryStatus: input.EntryStatus,
-			Avatar:      avatar,
-		},
-	)
+	desk, err := s.desks.Create(ctx, userID, domain.CreateDeskInput{
+		Name:        request.GetName(),
+		Description: description,
+		EntryStatus: int16(request.GetEntryStatus()),
+		Avatar:      avatar,
+	})
 	if err != nil {
-		return nil, pinError(
-			err,
-			"Не удалось создать доску",
-		)
+		return nil, pinError(err, "Не удалось создать доску")
 	}
-
-	return grpcapi.Encode(
-		s.deskResponse(desk, nil),
-	)
+	return s.deskResponse(desk, nil), nil
 }
 
 func (s *Server) ListOwnDesks(
 	ctx context.Context,
-	_ *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		false,
-	)
+	_ *pinv1.ListOwnDesksRequest,
+) (*pinv1.DeskListResponse, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, false)
 	if err != nil {
 		return nil, err
 	}
-
 	desks, err := s.desks.ListOwn(ctx, userID)
 	if err != nil {
-		return nil, pinError(
-			err,
-			"Не удалось получить доски",
-		)
+		return nil, pinError(err, "Не удалось получить доски")
 	}
-
-	return grpcapi.Encode(
-		s.deskListResponse(desks),
-	)
+	return s.deskListResponse(desks), nil
 }
 
 func (s *Server) ListPublicDesks(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	var input struct {
-		UserID int `json:"user_id"`
+	request *pinv1.ListPublicDesksRequest,
+) (*pinv1.DeskListResponse, error) {
+	if request == nil || request.GetUserId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "Некорректный идентификатор пользователя")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.UserID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"Некорректный идентификатор пользователя",
-		)
-	}
-
-	visitorID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		true,
-		false,
-	)
+	visitorID, err := grpcmiddleware.UserID(ctx, s.tokens, true, false)
 	if err != nil {
 		return nil, err
 	}
-
-	desks, err := s.desks.ListPublic(
-		ctx,
-		input.UserID,
-		visitorID,
-		100,
-	)
+	desks, err := s.desks.ListPublic(ctx, int(request.GetUserId()), visitorID, 100)
 	if err != nil {
-		return nil, pinError(
-			err,
-			"Не удалось получить доски",
-		)
+		return nil, pinError(err, "Не удалось получить доски")
 	}
-
-	return grpcapi.Encode(
-		s.deskListResponse(desks),
-	)
+	return s.deskListResponse(desks), nil
 }
 
 func (s *Server) GetDesk(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	var input struct {
-		DeskID int `json:"desk_id"`
+	request *pinv1.GetDeskRequest,
+) (*pinv1.DeskResponse, error) {
+	if request == nil || request.GetDeskId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "Некорректный идентификатор доски")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.DeskID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"Некорректный идентификатор доски",
-		)
-	}
-
-	viewerID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		true,
-		false,
-	)
+	viewerID, err := grpcmiddleware.UserID(ctx, s.tokens, true, false)
 	if err != nil {
 		return nil, err
 	}
-
-	result, err := s.desks.GetWithPins(
-		ctx,
-		viewerID,
-		input.DeskID,
-	)
+	result, err := s.desks.GetWithPins(ctx, viewerID, int(request.GetDeskId()))
 	if err != nil {
-		return nil, pinError(
-			err,
-			"Не удалось получить доску",
-		)
+		return nil, pinError(err, "Не удалось получить доску")
 	}
-
-	return grpcapi.Encode(
-		s.deskResponse(result.Desk, result.Pins),
-	)
+	return s.deskResponse(result.Desk, result.Pins), nil
 }
 
 func (s *Server) GetDeskPreview(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	var input struct {
-		DeskID int `json:"desk_id"`
+	request *pinv1.GetDeskPreviewRequest,
+) (*pinv1.DeskPreviewResponse, error) {
+	if request == nil || request.GetDeskId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "Некорректный идентификатор доски")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.DeskID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"Некорректный идентификатор доски",
-		)
-	}
-
-	viewerID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		true,
-		false,
-	)
+	viewerID, err := grpcmiddleware.UserID(ctx, s.tokens, true, false)
 	if err != nil {
 		return nil, err
 	}
-
-	pins, err := s.desks.GetFirstPins(
-		ctx,
-		viewerID,
-		input.DeskID,
-	)
+	pins, err := s.desks.GetFirstPins(ctx, viewerID, int(request.GetDeskId()))
 	if err != nil {
-		return nil, pinError(
-			err,
-			"Не удалось получить превью доски",
-		)
+		return nil, pinError(err, "Не удалось получить превью доски")
 	}
-
-	result := deskPreviewResponse{
-		Pins: make([]pinResponse, len(pins)),
+	response := &pinv1.DeskPreviewResponse{Pins: make([]*pinv1.PinResponse, 0, len(pins))}
+	for _, pin := range pins {
+		response.Pins = append(response.Pins, s.pinResponse(pin))
 	}
-
-	for i, pin := range pins {
-		result.Pins[i] = s.pinResponse(pin)
-	}
-
-	return grpcapi.Encode(result)
+	return response, nil
 }
 
 func (s *Server) UpdateDesk(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		true,
-	)
+	request *pinv1.UpdateDeskRequest,
+) (*pinv1.DeskResponse, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, true)
 	if err != nil {
 		return nil, err
 	}
-
-	var input struct {
-		DeskID       int             `json:"desk_id"`
-		Name         *string         `json:"name"`
-		Description  json.RawMessage `json:"description"`
-		EntryStatus  *int16          `json:"entry_status"`
-		RemoveAvatar bool            `json:"remove_avatar"`
-		FileData     string          `json:"file_data"`
+	if request == nil || request.GetDeskId() < 1 || request.GetClearDescription() && request.Description != nil || request.Description != nil && strings.TrimSpace(request.GetDescription()) == "" || request.GetRemoveAvatar() && len(request.GetAvatarData()) > 0 {
+		return nil, status.Error(codes.InvalidArgument, "Некорректные данные доски")
+	}
+	if len(request.GetAvatarData()) > int(images.MaxUploadSize) {
+		return nil, status.Error(codes.ResourceExhausted, "Размер изображения не должен превышать 10 МиБ")
 	}
 
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.DeskID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"Некорректный идентификатор доски",
-		)
+	input := domain.UpdateDeskInput{}
+	if request.Name != nil {
+		name := strings.TrimSpace(request.GetName())
+		input.Name = &name
+	}
+	if request.EntryStatus != nil {
+		entryStatus := int16(request.GetEntryStatus())
+		input.EntryStatus = &entryStatus
+	}
+	if request.GetClearDescription() {
+		input.DescriptionSet = true
+	} else if request.Description != nil {
+		description := request.GetDescription()
+		input.Description = &description
+		input.DescriptionSet = true
+	}
+	if request.GetRemoveAvatar() {
+		input.AvatarImgURLSet = true
+	}
+	if len(request.GetAvatarData()) > 0 {
+		input.Avatar = bytes.NewReader(request.GetAvatarData())
 	}
 
-	updateRequest := updateDeskRequest{
-		Name:         input.Name,
-		Description:  input.Description,
-		EntryStatus:  input.EntryStatus,
-		RemoveAvatar: input.RemoveAvatar,
-		FileData:     input.FileData,
-	}
-
-	update, avatarData, err := updateRequest.toDomain()
+	desk, err := s.desks.Update(ctx, userID, int(request.GetDeskId()), input)
 	if err != nil {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"Некорректные данные доски",
-		)
+		return nil, pinError(err, "Не удалось изменить доску")
 	}
-
-	if len(avatarData) > 0 {
-		update.Avatar = bytes.NewReader(avatarData)
-	}
-
-	desk, err := s.desks.Update(
-		ctx,
-		userID,
-		input.DeskID,
-		update,
-	)
-	if err != nil {
-		return nil, pinError(
-			err,
-			"Не удалось изменить доску",
-		)
-	}
-
-	return grpcapi.Encode(
-		s.deskResponse(desk, nil),
-	)
+	return s.deskResponse(desk, nil), nil
 }
 
 func (s *Server) DeleteDesk(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		true,
-	)
+	request *pinv1.DeleteDeskRequest,
+) (*emptypb.Empty, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, true)
 	if err != nil {
 		return nil, err
 	}
-
-	var input struct {
-		DeskID int `json:"desk_id"`
+	if request == nil || request.GetDeskId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "Некорректный идентификатор доски")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.DeskID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"Некорректный идентификатор доски",
-		)
+	if err := s.desks.Delete(ctx, userID, int(request.GetDeskId())); err != nil {
+		return nil, pinError(err, "Не удалось удалить доску")
 	}
-
-	if err := s.desks.Delete(
-		ctx,
-		userID,
-		input.DeskID,
-	); err != nil {
-		return nil, pinError(
-			err,
-			"Не удалось удалить доску",
-		)
-	}
-
-	return grpcapi.Encode(
-		map[string]any{"ok": true},
-	)
+	return &emptypb.Empty{}, nil
 }
 
 func (s *Server) AddPinToDesk(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	return s.changeDeskPin(ctx, request, true)
+	request *pinv1.AddPinToDeskRequest,
+) (*emptypb.Empty, error) {
+	if request == nil {
+		return nil, status.Error(codes.InvalidArgument, "Некорректные идентификаторы доски и пина")
+	}
+	if err := s.changeDeskPin(ctx, int(request.GetDeskId()), int(request.GetPinId()), true); err != nil {
+		return nil, err
+	}
+	return &emptypb.Empty{}, nil
 }
 
 func (s *Server) RemovePinFromDesk(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	return s.changeDeskPin(ctx, request, false)
-}
-
-func (s *Server) changeDeskPin(
-	ctx context.Context,
-	request *structpb.Struct,
-	add bool,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		true,
-	)
-	if err != nil {
+	request *pinv1.RemovePinFromDeskRequest,
+) (*emptypb.Empty, error) {
+	if request == nil {
+		return nil, status.Error(codes.InvalidArgument, "Некорректные идентификаторы доски и пина")
+	}
+	if err := s.changeDeskPin(ctx, int(request.GetDeskId()), int(request.GetPinId()), false); err != nil {
 		return nil, err
 	}
+	return &emptypb.Empty{}, nil
+}
 
-	var input struct {
-		DeskID int `json:"desk_id"`
-		PinID  int `json:"pin_id"`
-	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.DeskID < 1 ||
-		input.PinID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"Некорректные идентификаторы доски и пина",
-		)
-	}
-
-	if add {
-		err = s.desks.AddPin(
-			ctx,
-			userID,
-			input.DeskID,
-			input.PinID,
-		)
-	} else {
-		err = s.desks.RemovePin(
-			ctx,
-			userID,
-			input.DeskID,
-			input.PinID,
-		)
-	}
-
+func (s *Server) changeDeskPin(ctx context.Context, deskID, pinID int, add bool) error {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, true)
 	if err != nil {
-		return nil, pinError(
-			err,
-			"Не удалось изменить состав доски",
-		)
+		return err
 	}
-
-	return grpcapi.Encode(
-		map[string]any{"ok": true},
-	)
+	if deskID < 1 || pinID < 1 {
+		return status.Error(codes.InvalidArgument, "Некорректные идентификаторы доски и пина")
+	}
+	if add {
+		err = s.desks.AddPin(ctx, userID, deskID, pinID)
+	} else {
+		err = s.desks.RemovePin(ctx, userID, deskID, pinID)
+	}
+	if err != nil {
+		return pinError(err, "Не удалось изменить состав доски")
+	}
+	return nil
 }
 
 func (s *Server) AddLike(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	return s.changeLike(ctx, request, true)
+	request *pinv1.AddLikeRequest,
+) (*pinv1.LikeStatsResponse, error) {
+	if request == nil || request.GetPinId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "invalid pin id")
+	}
+	return s.changeLike(ctx, int(request.GetPinId()), true)
 }
 
 func (s *Server) RemoveLike(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	return s.changeLike(ctx, request, false)
+	request *pinv1.RemoveLikeRequest,
+) (*pinv1.LikeStatsResponse, error) {
+	if request == nil || request.GetPinId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "invalid pin id")
+	}
+	return s.changeLike(ctx, int(request.GetPinId()), false)
 }
 
-func (s *Server) changeLike(
-	ctx context.Context,
-	request *structpb.Struct,
-	add bool,
-) (*structpb.Struct, error) {
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		true,
-	)
+func (s *Server) changeLike(ctx context.Context, pinID int, add bool) (*pinv1.LikeStatsResponse, error) {
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, false, true)
 	if err != nil {
 		return nil, err
 	}
-
-	var input struct {
-		PinID int `json:"pin_id"`
-	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.PinID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"invalid pin id",
-		)
-	}
-
 	if add {
-		err = s.likes.Add(
-			ctx,
-			userID,
-			input.PinID,
-		)
+		err = s.likes.Add(ctx, userID, pinID)
 	} else {
-		err = s.likes.Remove(
-			ctx,
-			userID,
-			input.PinID,
-		)
+		err = s.likes.Remove(ctx, userID, pinID)
 	}
-
 	if err != nil {
-		return nil, pinError(
-			err,
-			"pin like request failed",
-		)
+		return nil, pinError(err, "pin like request failed")
 	}
-
-	stats, err := s.likes.Stats(
-		ctx,
-		userID,
-		input.PinID,
-	)
+	stats, err := s.likes.Stats(ctx, userID, pinID)
 	if err != nil {
-		return nil, pinError(
-			err,
-			"pin like request failed",
-		)
+		return nil, pinError(err, "pin like request failed")
 	}
-
-	return grpcapi.Encode(stats)
+	return &pinv1.LikeStatsResponse{LikesCount: int64(stats.Count), LikedByMe: stats.LikedByMe}, nil
 }
 
 func (s *Server) GetLikeStats(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	var input struct {
-		PinID int `json:"pin_id"`
+	request *pinv1.GetLikeStatsRequest,
+) (*pinv1.LikeStatsResponse, error) {
+	if request == nil || request.GetPinId() < 1 {
+		return nil, status.Error(codes.InvalidArgument, "invalid pin id")
 	}
-
-	if err := grpcapi.Decode(request, &input); err != nil ||
-		input.PinID < 1 {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"invalid pin id",
-		)
-	}
-
-	userID, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		true,
-		false,
-	)
+	userID, err := grpcmiddleware.UserID(ctx, s.tokens, true, false)
 	if err != nil {
 		return nil, err
 	}
-
-	stats, err := s.likes.Stats(
-		ctx,
-		userID,
-		input.PinID,
-	)
+	stats, err := s.likes.Stats(ctx, userID, int(request.GetPinId()))
 	if err != nil {
-		return nil, pinError(
-			err,
-			"pin like request failed",
-		)
+		return nil, pinError(err, "pin like request failed")
 	}
-
-	return grpcapi.Encode(stats)
+	return &pinv1.LikeStatsResponse{LikesCount: int64(stats.Count), LikedByMe: stats.LikedByMe}, nil
 }
 
 func (s *Server) GetImage(
 	_ context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	filename := grpcapi.String(request, "filename")
-
-	if !validImageFilename(filename) {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"Некорректное имя файла изображения",
-		)
+	request *pinv1.GetImageRequest,
+) (*pinv1.GetImageResponse, error) {
+	filename := ""
+	if request != nil {
+		filename = request.GetFilename()
 	}
-
-	path := filepath.Join(
-		s.imageDir,
-		filename,
-	)
-
+	if !validImageFilename(filename) {
+		return nil, status.Error(codes.InvalidArgument, "Некорректное имя файла изображения")
+	}
+	path := filepath.Join(s.imageDir, filename)
 	info, err := os.Stat(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, status.Error(
-				codes.NotFound,
-				"изображение не найдено",
-			)
+			return nil, status.Error(codes.NotFound, "изображение не найдено")
 		}
-
-		return nil, status.Error(
-			codes.Internal,
-			"Не удалось прочитать изображение",
-		)
+		return nil, status.Error(codes.Internal, "Не удалось прочитать изображение")
 	}
-
 	if info.IsDir() {
-		return nil, status.Error(
-			codes.NotFound,
-			"изображение не найдено",
-		)
+		return nil, status.Error(codes.NotFound, "изображение не найдено")
 	}
-
 	content, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, status.Error(
-				codes.NotFound,
-				"изображение не найдено",
-			)
+			return nil, status.Error(codes.NotFound, "изображение не найдено")
 		}
-
-		return nil, status.Error(
-			codes.Internal,
-			"Не удалось прочитать изображение",
-		)
+		return nil, status.Error(codes.Internal, "Не удалось прочитать изображение")
 	}
-
-	contentType := mime.TypeByExtension(
-		strings.ToLower(filepath.Ext(filename)),
-	)
-
+	contentType := mime.TypeByExtension(strings.ToLower(filepath.Ext(filename)))
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
-
-	return grpcapi.Encode(
-		map[string]any{
-			"file_data":    base64.StdEncoding.EncodeToString(content),
-			"content_type": contentType,
-			"modified_at": info.ModTime().UTC().Format(
-				time.RFC3339Nano,
-			),
-		},
-	)
+	return &pinv1.GetImageResponse{
+		FileData:    content,
+		ContentType: contentType,
+		ModifiedAt:  timestamppb.New(info.ModTime().UTC()),
+	}, nil
 }
 
-func (r updatePinRequest) toDomain() (
-	domain.UpdatePinInput,
-	bool,
-	error,
-) {
-	input := domain.UpdatePinInput{
-		Name: r.Name,
-	}
-
-	if input.Name != nil {
-		name := strings.TrimSpace(*input.Name)
-
-		if name == "" || utf8.RuneCountInString(name) > 255 {
-			return input, false, domain.ErrValidation
-		}
-
-		input.Name = &name
-	}
-
-	descriptionSet := len(r.Description) > 0
-
-	if descriptionSet {
-		if string(r.Description) == "null" {
-			input.Description = nil
-		} else {
-			var description string
-
-			if err := json.Unmarshal(
-				r.Description,
-				&description,
-			); err != nil {
-				return input, false, domain.ErrValidation
-			}
-
-			description = strings.TrimSpace(description)
-
-			if utf8.RuneCountInString(description) > 2000 {
-				return input, false, domain.ErrValidation
-			}
-
-			input.Description = &description
-		}
-	}
-
-	if input.Name == nil && !descriptionSet {
-		return input, false, domain.ErrValidation
-	}
-
-	return input, descriptionSet, nil
-}
-
-func (r updateDeskRequest) toDomain() (
-	domain.UpdateDeskInput,
-	[]byte,
-	error,
-) {
-	input := domain.UpdateDeskInput{
-		Name:        trimString(r.Name),
-		EntryStatus: r.EntryStatus,
-	}
-
-	if r.Name != nil {
-		name := strings.TrimSpace(*r.Name)
-
-		if name == "" || utf8.RuneCountInString(name) > 255 {
-			return input, nil, domain.ErrValidation
-		}
-
-		input.Name = &name
-	}
-
-	if len(r.Description) > 0 {
-		input.DescriptionSet = true
-
-		if string(r.Description) != "null" {
-			var description string
-
-			if err := json.Unmarshal(
-				r.Description,
-				&description,
-			); err != nil {
-				return input, nil, domain.ErrValidation
-			}
-
-			description = strings.TrimSpace(description)
-
-			if utf8.RuneCountInString(description) > 2000 {
-				return input, nil, domain.ErrValidation
-			}
-
-			input.Description = &description
-		}
-	}
-
-	if r.EntryStatus != nil &&
-		(*r.EntryStatus < 0 || *r.EntryStatus > 2) {
-		return input, nil, domain.ErrValidation
-	}
-
-	if r.RemoveAvatar && r.FileData != "" {
-		return input, nil, domain.ErrValidation
-	}
-
-	if r.RemoveAvatar {
-		input.AvatarImgURLSet = true
-	}
-
-	if input.Name == nil &&
-		input.EntryStatus == nil &&
-		!input.DescriptionSet &&
-		!input.AvatarImgURLSet &&
-		r.FileData == "" {
-		return input, nil, domain.ErrValidation
-	}
-
-	var avatar []byte
-
-	if r.FileData != "" {
-		decoded, err := base64.StdEncoding.DecodeString(
-			r.FileData,
-		)
-		if err != nil {
-			return input, nil, domain.ErrValidation
-		}
-
-		if len(decoded) > int(images.MaxUploadSize) {
-			return input, nil, domain.ErrImageTooLarge
-		}
-
-		avatar = decoded
-	}
-
-	return input, avatar, nil
-}
-
-func (s *Server) pinResponse(pin domain.Pin) pinResponse {
-	imageURL := images.PublicURL(
-		s.baseURL,
-		pin.ImageURL,
-	)
-
-	return pinResponse{
-		ID:          pin.ID,
-		CreatorID:   pin.CreatorID,
-		ImageURL:    imageURL,
+func (s *Server) pinResponse(pin domain.Pin) *pinv1.PinResponse {
+	return &pinv1.PinResponse{
+		PinId:       int32(pin.ID),
+		CreatorId:   int32(pin.CreatorID),
+		ImageUrl:    images.PublicURL(s.baseURL, pin.ImageURL),
 		Name:        pin.Name,
-		Description: pin.Description,
-		CreatedAt:   pin.CreatedAt,
+		Description: copyString(pin.Description),
+		CreatedAt:   timestamppb.New(pin.CreatedAt),
 	}
 }
 
-func (s *Server) pinWithAuthorResponse(
-	pin domain.PinWithAuthor,
-) pinResponse {
+func (s *Server) pinWithAuthorResponse(pin domain.PinWithAuthor) *pinv1.PinResponse {
 	response := s.pinResponse(pin.Pin)
-
 	if pin.Author.ID < 1 {
 		return response
 	}
-
-	avatarURL := pin.Author.AvatarURL
-
-	if avatarURL != nil {
-		publicURL := images.PublicURL(
-			s.baseURL,
-			*avatarURL,
-		)
-
-		avatarURL = &publicURL
-	}
-
-	response.Author = &authorResponse{
-		ID:             pin.Author.ID,
+	author := &pinv1.AuthorResponse{
+		UserId:         int32(pin.Author.ID),
 		Name:           pin.Author.Name,
 		UserTag:        pin.Author.UserTag,
-		AvatarURL:      avatarURL,
 		FollowersCount: pin.Author.FollowersCount,
 		IsSubscribed:   pin.Author.IsSubscribed,
 	}
-
+	if pin.Author.AvatarURL != nil {
+		avatarURL := images.PublicURL(s.baseURL, *pin.Author.AvatarURL)
+		author.AvatarUrl = &avatarURL
+	}
+	response.Author = author
 	return response
 }
 
-func (s *Server) pinListResponse(page domain.Page) pinListResponse {
-	result := pinListResponse{
-		Pins: make([]pinResponse, len(page.Pins)),
+func (s *Server) pinListResponse(page domain.Page) *pinv1.PinListResponse {
+	response := &pinv1.PinListResponse{Pins: make([]*pinv1.PinResponse, 0, len(page.Pins))}
+	for _, pin := range page.Pins {
+		response.Pins = append(response.Pins, s.pinResponse(pin))
 	}
-
-	for i, pin := range page.Pins {
-		result.Pins[i] = s.pinResponse(pin)
-	}
-
 	if page.NextCursor != nil {
-		result.NextCursor = &cursorResponse{
-			CreatedAt: page.NextCursor.CreatedAt,
-			ID:        page.NextCursor.ID,
+		response.NextCursor = &pinv1.PinCursor{
+			CreatedAt: timestamppb.New(page.NextCursor.CreatedAt),
+			Id:        int32(page.NextCursor.ID),
 		}
 	}
-
-	return result
+	return response
 }
 
-func (s *Server) deskResponse(
-	desk domain.Desk,
-	pins []domain.Pin,
-) deskResponse {
-	avatarURL := desk.AvatarImgURL
-
-	if avatarURL != nil {
-		publicURL := images.PublicURL(
-			s.baseURL,
-			*avatarURL,
-		)
-
-		avatarURL = &publicURL
+func (s *Server) deskResponse(desk domain.Desk, pins []domain.Pin) *pinv1.DeskResponse {
+	response := &pinv1.DeskResponse{
+		DeskId:      int32(desk.ID),
+		CreatorId:   int32(desk.CreatorID),
+		Name:        desk.Name,
+		Description: copyString(desk.Description),
+		EntryStatus: int32(desk.EntryStatus),
+		CreatedAt:   timestamppb.New(desk.CreatedAt),
 	}
-
-	result := deskResponse{
-		ID:           desk.ID,
-		CreatorID:    desk.CreatorID,
-		Name:         desk.Name,
-		Description:  desk.Description,
-		AvatarImgURL: avatarURL,
-		EntryStatus:  desk.EntryStatus,
-		CreatedAt:    desk.CreatedAt,
+	if desk.AvatarImgURL != nil {
+		avatarURL := images.PublicURL(s.baseURL, *desk.AvatarImgURL)
+		response.AvatarImgUrl = &avatarURL
 	}
-
 	if pins != nil {
-		result.Pins = make([]pinResponse, len(pins))
-
-		for i, pin := range pins {
-			result.Pins[i] = s.pinResponse(pin)
+		response.Pins = make([]*pinv1.PinResponse, 0, len(pins))
+		for _, pin := range pins {
+			response.Pins = append(response.Pins, s.pinResponse(pin))
 		}
 	}
-
-	return result
+	return response
 }
 
-func (s *Server) deskListResponse(
-	desks []domain.Desk,
-) deskListResponse {
-	result := deskListResponse{
-		Desks: make([]deskResponse, len(desks)),
+func (s *Server) deskListResponse(desks []domain.Desk) *pinv1.DeskListResponse {
+	response := &pinv1.DeskListResponse{Desks: make([]*pinv1.DeskResponse, 0, len(desks))}
+	for _, desk := range desks {
+		response.Desks = append(response.Desks, s.deskResponse(desk, nil))
 	}
-
-	for i, desk := range desks {
-		result.Desks[i] = s.deskResponse(desk, nil)
-	}
-
-	return result
+	return response
 }
 
-func trimString(value *string) *string {
+func copyString(value *string) *string {
 	if value == nil {
 		return nil
 	}
-
-	v := strings.TrimSpace(*value)
-	return &v
+	result := *value
+	return &result
 }
 
 func validImageFilename(filename string) bool {
-	if filename == "" ||
-		filepath.Base(filename) != filename ||
-		strings.ContainsAny(filename, `/\`) {
+	if filename == "" || filepath.Base(filename) != filename || strings.ContainsAny(filename, `/\\`) {
 		return false
 	}
-
 	switch strings.ToLower(filepath.Ext(filename)) {
 	case ".jpg", ".jpeg", ".png", ".gif", ".webp":
 		return true
-
 	default:
 		return false
 	}
@@ -1463,41 +677,16 @@ func validImageFilename(filename string) bool {
 func pinError(err error, fallback string) error {
 	switch {
 	case errors.Is(err, domain.ErrValidation):
-		return status.Error(
-			codes.InvalidArgument,
-			fallback,
-		)
-
-	case errors.Is(err, domain.ErrPinNotFound),
-		errors.Is(err, domain.ErrDeskNotFound):
-		return status.Error(
-			codes.NotFound,
-			fallback,
-		)
-
-	case errors.Is(err, domain.ErrDeskForbidden),
-		errors.Is(err, domain.ErrPinForbidden):
-		return status.Error(
-			codes.PermissionDenied,
-			fallback,
-		)
-
+		return status.Error(codes.InvalidArgument, fallback)
+	case errors.Is(err, domain.ErrPinNotFound), errors.Is(err, domain.ErrDeskNotFound):
+		return status.Error(codes.NotFound, fallback)
+	case errors.Is(err, domain.ErrDeskForbidden), errors.Is(err, domain.ErrPinForbidden):
+		return status.Error(codes.PermissionDenied, fallback)
 	case errors.Is(err, domain.ErrImageTooLarge):
-		return status.Error(
-			codes.ResourceExhausted,
-			"Размер изображения не должен превышать 10 МиБ",
-		)
-
+		return status.Error(codes.ResourceExhausted, "Размер изображения не должен превышать 10 МиБ")
 	case errors.Is(err, domain.ErrInvalidImage):
-		return status.Error(
-			codes.InvalidArgument,
-			"Поддерживаются только изображения JPEG, PNG, GIF и WEBP",
-		)
-
+		return status.Error(codes.InvalidArgument, "Поддерживаются только изображения JPEG, PNG, GIF и WEBP")
 	default:
-		return status.Error(
-			codes.Internal,
-			fallback,
-		)
+		return status.Error(codes.Internal, fallback)
 	}
 }

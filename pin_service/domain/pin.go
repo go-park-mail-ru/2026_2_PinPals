@@ -91,6 +91,6 @@ type UpdateDeskInput struct {
 }
 
 type LikeStats struct {
-	Count     int  `json:"likes_count"`
-	LikedByMe bool `json:"liked_by_me"`
+	Count     int64 `json:"likes_count"`
+	LikedByMe bool  `json:"liked_by_me"`
 }

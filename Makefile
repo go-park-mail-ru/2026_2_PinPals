@@ -76,5 +76,11 @@ swagger-chat:
 	go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g main.go -d cmd/chat_service,chat_service -o docs/chat --parseDependency --parseInternal
 
 
+PROTOC_GEN_GO_VERSION := v1.36.12
+PROTOC_GEN_GO_GRPC_VERSION := v1.6.2
+GOPATH_BIN := $(shell go env GOPATH)/bin
+
 generate-proto:
-	protoc -I . --go_out=. --go_opt=module=2026_2_PinPals --go-grpc_out=. --go-grpc_opt=module=2026_2_PinPals proto/auth/v1/auth.proto proto/user/v1/user.proto proto/pin/v1/pin.proto proto/chat/v1/chat.proto
+	go install google.golang.org/protobuf/cmd/protoc-gen-go@$(PROTOC_GEN_GO_VERSION)
+	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@$(PROTOC_GEN_GO_GRPC_VERSION)
+	PATH="$(GOPATH_BIN):$$PATH" protoc -I proto --go_out=. --go_opt=module=2026_2_PinPals --go-grpc_out=. --go-grpc_opt=module=2026_2_PinPals google/type/date.proto auth/v1/auth.proto user/v1/user.proto pin/v1/pin.proto chat/v1/chat.proto

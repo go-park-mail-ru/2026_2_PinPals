@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"time"
 
 	"2026_2_PinPals/auth_service/domain"
 	"2026_2_PinPals/auth_service/usecase"
@@ -16,7 +15,8 @@ import (
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/types/known/structpb"
+	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type Server struct {
@@ -46,164 +46,109 @@ func NewServer(
 	}
 }
 
-type registerRequest struct {
-	Name        string    `json:"name"`
-	UserTag     string    `json:"user_tag"`
-	BirthDate   time.Time `json:"birth_date"`
-	Password    string    `json:"password"`
-	Description *string   `json:"description,omitempty"`
-	AvatarURL   *string   `json:"avatar_url,omitempty"`
-}
-
-type loginRequest struct {
-	UserTag  string `json:"user_tag"`
-	Password string `json:"password"`
-}
-
-type userResponse struct {
-	ID          int       `json:"user_id"`
-	Name        string    `json:"name"`
-	UserTag     string    `json:"user_tag"`
-	BirthDate   time.Time `json:"birth_date"`
-	Description *string   `json:"description,omitempty"`
-	AvatarURL   *string   `json:"avatar_url,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-}
-
 func (s *Server) Register(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	var input registerRequest
-
-	if err := grpcapi.Decode(request, &input); err != nil {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"некорректные данные регистрации",
-		)
+	request *authv1.RegisterRequest,
+) (*authv1.AuthSessionResponse, error) {
+	if request == nil {
+		return nil, status.Error(codes.InvalidArgument, "некорректные данные регистрации")
 	}
 
-	user, err := s.service.Register(
-		ctx,
-		domain.RegisterInput{
-			Name:        input.Name,
-			UserTag:     input.UserTag,
-			BirthDate:   input.BirthDate,
-			Password:    input.Password,
-			Description: input.Description,
-			AvatarURL:   input.AvatarURL,
-		},
-	)
+	birthDate, err := timeFromDate(request.BirthDate)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "некорректная дата рождения")
+	}
 
+	result, err := s.service.Register(ctx, domain.RegisterInput{
+		Name:        request.GetName(),
+		UserTag:     request.GetUserTag(),
+		BirthDate:   birthDate,
+		Password:    request.GetPassword(),
+		Description: optionalString(request.Description),
+		AvatarURL:   optionalString(request.AvatarUrl),
+	}, s.tokens.Issue)
 	if err != nil {
 		return nil, registerError(err)
 	}
 
-	return grpcapi.Encode(s.userResponse(user))
+	return &authv1.AuthSessionResponse{
+		Token: result.Token,
+		User:  s.authUserFromDomain(result.User),
+	}, nil
 }
 
 func (s *Server) Login(
 	ctx context.Context,
-	request *structpb.Struct,
-) (*structpb.Struct, error) {
-	var input loginRequest
-
-	if err := grpcapi.Decode(request, &input); err != nil {
-		return nil, status.Error(
-			codes.InvalidArgument,
-			"некорректные учётные данные",
-		)
+	request *authv1.LoginRequest,
+) (*authv1.AuthSessionResponse, error) {
+	if request == nil {
+		return nil, status.Error(codes.InvalidArgument, "некорректные учётные данные")
 	}
 
-	result, err := s.service.Login(
-		ctx,
-		domain.LoginInput{
-			UserTag:  input.UserTag,
-			Password: input.Password,
-		},
-		s.tokens.Issue,
-	)
-
+	result, err := s.service.Login(ctx, domain.LoginInput{
+		UserTag:  request.GetUserTag(),
+		Password: request.GetPassword(),
+	}, s.tokens.Issue)
 	if err != nil {
 		return nil, loginError(err)
 	}
 
-	// JWT передаётся только внутреннему gateway.
-	// В публичный JSON-ответ он не попадает.
-	return grpcapi.Encode(
-		map[string]any{
-			"token": result.Token,
-			"user":  s.userResponse(result.User),
-		},
-	)
+	return &authv1.AuthSessionResponse{
+		Token: result.Token,
+		User:  s.authUserFromDomain(result.User),
+	}, nil
 }
 
 func (s *Server) Logout(
 	ctx context.Context,
-	_ *structpb.Struct,
-) (*structpb.Struct, error) {
-	if _, err := grpcmiddleware.UserID(
-		ctx,
-		s.tokens,
-		false,
-		true,
-	); err != nil {
+	_ *authv1.LogoutRequest,
+) (*emptypb.Empty, error) {
+	if _, err := grpcmiddleware.UserID(ctx, s.tokens, false, true); err != nil {
 		return nil, err
 	}
 
 	token := grpcmiddleware.AccessToken(ctx)
-
 	if token == "" {
-		return nil, status.Error(
-			codes.Unauthenticated,
-			"не авторизован",
-		)
+		return nil, status.Error(codes.Unauthenticated, "не авторизован")
 	}
 
 	if err := s.tokens.Revoke(ctx, token); err != nil {
-		s.logger.ErrorContext(
-			ctx,
-			"failed to revoke access token",
-			"error",
-			err,
-		)
-
-		return nil, status.Error(
-			codes.Internal,
-			"не удалось выйти из аккаунта",
-		)
+		s.logger.ErrorContext(ctx, "failed to revoke access token", "error", err)
+		return nil, status.Error(codes.Internal, "не удалось выйти из аккаунта")
 	}
 
-	return grpcapi.Encode(
-		map[string]any{
-			"ok": true,
-		},
-	)
+	return &emptypb.Empty{}, nil
 }
 
-func (s *Server) userResponse(
-	user domain.User,
-) userResponse {
+func (s *Server) authUserFromDomain(user domain.User) *authv1.AuthUser {
 	avatarURL := user.AvatarURL
-
 	if avatarURL != nil {
-		publicURL := images.PublicURL(
-			s.baseURL,
-			*avatarURL,
-		)
-
+		publicURL := images.PublicURL(s.baseURL, *avatarURL)
 		avatarURL = &publicURL
 	}
 
-	return userResponse{
-		ID:          user.ID,
-		Name:        user.Name,
-		UserTag:     user.UserTag,
-		BirthDate:   user.BirthDate,
-		Description: user.Description,
-		AvatarURL:   avatarURL,
-		CreatedAt:   user.CreatedAt,
+	response := &authv1.AuthUser{
+		UserId:    int32(user.ID),
+		Name:      user.Name,
+		UserTag:   user.UserTag,
+		BirthDate: dateFromTime(user.BirthDate),
+		CreatedAt: timestamppb.New(user.CreatedAt),
 	}
+	if user.Description != nil {
+		response.Description = user.Description
+	}
+	if avatarURL != nil {
+		response.AvatarUrl = avatarURL
+	}
+	return response
+}
+
+func optionalString(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	result := *value
+	return &result
 }
 
 func registerError(err error) error {
@@ -211,25 +156,11 @@ func registerError(err error) error {
 
 	switch {
 	case errors.As(err, &validation):
-		return grpcapi.NewValidationError(
-			codes.InvalidArgument,
-			"ошибка_валидации",
-			validation.Fields,
-		)
-
+		return grpcapi.NewValidationError(codes.InvalidArgument, "ошибка_валидации", validation.Fields)
 	case errors.Is(err, domain.ErrUserTagExists):
-		return grpcapi.NewConflictError(
-			"конфликт",
-			map[string]string{
-				"user_tag": "уже существует",
-			},
-		)
-
+		return grpcapi.NewConflictError("конфликт", map[string]string{"user_tag": "уже существует"})
 	default:
-		return status.Error(
-			codes.Internal,
-			"не удалось зарегистрировать пользователя",
-		)
+		return status.Error(codes.Internal, "не удалось зарегистрировать пользователя")
 	}
 }
 
@@ -238,28 +169,12 @@ func loginError(err error) error {
 
 	switch {
 	case errors.As(err, &validation):
-		return grpcapi.NewValidationError(
-			codes.InvalidArgument,
-			"ошибка_валидации",
-			validation.Fields,
-		)
-
+		return grpcapi.NewValidationError(codes.InvalidArgument, "ошибка_валидации", validation.Fields)
 	case errors.Is(err, domain.ErrValidation):
-		return status.Error(
-			codes.InvalidArgument,
-			"заполните обязательные поля",
-		)
-
+		return status.Error(codes.InvalidArgument, "заполните обязательные поля")
 	case errors.Is(err, domain.ErrInvalidCredentials):
-		return status.Error(
-			codes.Unauthenticated,
-			"неверный логин или пароль",
-		)
-
+		return status.Error(codes.Unauthenticated, "неверный логин или пароль")
 	default:
-		return status.Error(
-			codes.Internal,
-			"не удалось выполнить вход",
-		)
+		return status.Error(codes.Internal, "не удалось выполнить вход")
 	}
 }
