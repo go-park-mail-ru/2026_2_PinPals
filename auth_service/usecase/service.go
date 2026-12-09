@@ -33,68 +33,41 @@ func NewService(repository UserRepository) *Service {
 	return &Service{repository: repository}
 }
 
-func (s *Service) Register(
-	ctx context.Context,
-	input domain.RegisterInput,
-	issueToken func(userID int) (string, error),
-) (domain.AuthResponse, error) {
+func (s *Service) Register(ctx context.Context, input domain.RegisterInput) (domain.User, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.UserTag = strings.TrimSpace(input.UserTag)
 
 	if err := validateRegisterInput(input, time.Now()); err != nil {
-		return domain.AuthResponse{}, err
+		return domain.User{}, err
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return domain.AuthResponse{}, err
+		return domain.User{}, err
 	}
 
-	user, err := s.repository.CreateUser(ctx, input, string(hash))
-	if err != nil {
-		return domain.AuthResponse{}, err
-	}
-
-	if issueToken == nil {
-		return domain.AuthResponse{}, errors.New("token issuer is not configured")
-	}
-
-	token, err := issueToken(user.ID)
-	if err != nil {
-		return domain.AuthResponse{}, err
-	}
-
-	return domain.AuthResponse{
-		Token: token,
-		User:  user,
-	}, nil
+	return s.repository.CreateUser(ctx, input, string(hash))
 }
 
-func (s *Service) Login(ctx context.Context, input domain.LoginInput, issueToken func(userID int) (string, error)) (domain.AuthResponse, error) {
+func (s *Service) Login(ctx context.Context, input domain.LoginInput) (domain.User, error) {
 	input.UserTag = strings.TrimSpace(input.UserTag)
 	if input.UserTag == "" || input.Password == "" {
-		return domain.AuthResponse{}, domain.ErrValidation
+		return domain.User{}, domain.ErrValidation
 	}
 
 	user, passwordHash, err := s.repository.GetUserWithPasswordHash(ctx, input.UserTag)
 	if err != nil {
 		if errors.Is(err, domain.ErrUserNotFound) {
-			return domain.AuthResponse{}, domain.ErrInvalidCredentials
+			return domain.User{}, domain.ErrInvalidCredentials
 		}
-
-		return domain.AuthResponse{}, err
+		return domain.User{}, err
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(input.Password)); err != nil {
-		return domain.AuthResponse{}, domain.ErrInvalidCredentials
+		return domain.User{}, domain.ErrInvalidCredentials
 	}
 
-	token, err := issueToken(user.ID)
-	if err != nil {
-		return domain.AuthResponse{}, err
-	}
-
-	return domain.AuthResponse{Token: token, User: user}, nil
+	return user, nil
 }
 
 func validateRegisterInput(input domain.RegisterInput, now time.Time) error {

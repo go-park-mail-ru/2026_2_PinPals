@@ -10,13 +10,11 @@ import (
 	authv1 "2026_2_PinPals/gen/auth/v1"
 	"2026_2_PinPals/pkg/grpcapi"
 	"2026_2_PinPals/pkg/grpcmiddleware"
-	"2026_2_PinPals/pkg/images"
 	"2026_2_PinPals/pkg/middleware"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type Server struct {
@@ -59,21 +57,27 @@ func (s *Server) Register(
 		return nil, status.Error(codes.InvalidArgument, "некорректная дата рождения")
 	}
 
-	result, err := s.service.Register(ctx, domain.RegisterInput{
+	user, err := s.service.Register(ctx, domain.RegisterInput{
 		Name:        request.GetName(),
 		UserTag:     request.GetUserTag(),
 		BirthDate:   birthDate,
 		Password:    request.GetPassword(),
 		Description: optionalString(request.Description),
 		AvatarURL:   optionalString(request.AvatarUrl),
-	}, s.tokens.Issue)
+	})
 	if err != nil {
 		return nil, registerError(err)
 	}
 
+	token, err := s.tokens.Issue(user.ID)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to issue token after registration", "error", err)
+		return nil, status.Error(codes.Internal, "не удалось завершить регистрацию")
+	}
+
 	return &authv1.AuthSessionResponse{
-		Token: result.Token,
-		User:  s.authUserFromDomain(result.User),
+		Token: token,
+		User:  s.toProtoAuthUser(user),
 	}, nil
 }
 
@@ -85,17 +89,23 @@ func (s *Server) Login(
 		return nil, status.Error(codes.InvalidArgument, "некорректные учётные данные")
 	}
 
-	result, err := s.service.Login(ctx, domain.LoginInput{
+	user, err := s.service.Login(ctx, domain.LoginInput{
 		UserTag:  request.GetUserTag(),
 		Password: request.GetPassword(),
-	}, s.tokens.Issue)
+	})
 	if err != nil {
 		return nil, loginError(err)
 	}
 
+	token, err := s.tokens.Issue(user.ID)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to issue token after login", "error", err)
+		return nil, status.Error(codes.Internal, "не удалось выполнить вход")
+	}
+
 	return &authv1.AuthSessionResponse{
-		Token: result.Token,
-		User:  s.authUserFromDomain(result.User),
+		Token: token,
+		User:  s.toProtoAuthUser(user),
 	}, nil
 }
 
@@ -118,37 +128,6 @@ func (s *Server) Logout(
 	}
 
 	return &emptypb.Empty{}, nil
-}
-
-func (s *Server) authUserFromDomain(user domain.User) *authv1.AuthUser {
-	avatarURL := user.AvatarURL
-	if avatarURL != nil {
-		publicURL := images.PublicURL(s.baseURL, *avatarURL)
-		avatarURL = &publicURL
-	}
-
-	response := &authv1.AuthUser{
-		UserId:    int32(user.ID),
-		Name:      user.Name,
-		UserTag:   user.UserTag,
-		BirthDate: dateFromTime(user.BirthDate),
-		CreatedAt: timestamppb.New(user.CreatedAt),
-	}
-	if user.Description != nil {
-		response.Description = user.Description
-	}
-	if avatarURL != nil {
-		response.AvatarUrl = avatarURL
-	}
-	return response
-}
-
-func optionalString(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	result := *value
-	return &result
 }
 
 func registerError(err error) error {

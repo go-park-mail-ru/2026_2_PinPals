@@ -6,8 +6,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"strings"
-	"unicode/utf8"
 
 	userv1 "2026_2_PinPals/gen/user/v1"
 	"2026_2_PinPals/pkg/grpcapi"
@@ -20,7 +18,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type imageStorage interface {
@@ -79,7 +76,7 @@ func (s *Server) GetMe(
 		return nil, userError(err, "не удалось получить профиль")
 	}
 
-	return s.userResponse(*user), nil
+	return s.toProtoUserProfile(*user), nil
 }
 
 func (s *Server) GetUser(
@@ -100,7 +97,7 @@ func (s *Server) GetUser(
 		return nil, userError(err, "не удалось получить профиль")
 	}
 
-	return s.publicUserResponse(*user), nil
+	return s.toProtoPublicUser(*user), nil
 }
 
 func (s *Server) UpdateMe(
@@ -175,7 +172,7 @@ func (s *Server) UpdateMe(
 		}
 	}
 
-	return s.userResponse(*user), nil
+	return s.toProtoUserProfile(*user), nil
 }
 
 func (s *Server) DeleteMe(
@@ -220,24 +217,7 @@ func (s *Server) SearchUsers(
 		return nil, userError(err, "не удалось выполнить поиск пользователей")
 	}
 
-	response := &userv1.SearchUsersResponse{Users: make([]*userv1.UserSearchItem, 0, len(users))}
-	for _, user := range users {
-		item := &userv1.UserSearchItem{
-			UserId:  int32(user.ID),
-			Name:    user.Name,
-			UserTag: user.UserTag,
-		}
-		if user.Description != nil {
-			description := *user.Description
-			item.Description = &description
-		}
-		if user.AvatarURL != nil {
-			avatarURL := images.PublicURL(s.baseURL, *user.AvatarURL)
-			item.AvatarUrl = &avatarURL
-		}
-		response.Users = append(response.Users, item)
-	}
-	return response, nil
+	return s.toProtoUserSearchResponse(users), nil
 }
 
 func (s *Server) Subscribe(
@@ -280,88 +260,6 @@ func (s *Server) changeSubscription(ctx context.Context, targetID int, subscribe
 		return userError(err, "не удалось изменить подписку")
 	}
 	return nil
-}
-
-func (s *Server) toUpdateInput(request *userv1.UpdateMeRequest) (domain.UpdateProfileInput, error) {
-	input := domain.UpdateProfileInput{}
-
-	if request.Name != nil {
-		value := strings.TrimSpace(request.GetName())
-		if value == "" || utf8.RuneCountInString(value) > 255 {
-			return input, domain.ErrValidation
-		}
-		input.Name = &value
-	}
-	if request.UserTag != nil {
-		value := strings.TrimSpace(request.GetUserTag())
-		if value == "" || utf8.RuneCountInString(value) > 64 {
-			return input, domain.ErrValidation
-		}
-		input.UserTag = &value
-	}
-	if request.ClearDescription && request.Description != nil {
-		return input, domain.ErrValidation
-	}
-	if request.ClearDescription {
-		input.DescriptionSet = true
-	} else if request.Description != nil {
-		value := strings.TrimSpace(request.GetDescription())
-		if value == "" || utf8.RuneCountInString(value) > 5000 {
-			return input, domain.ErrValidation
-		}
-		input.DescriptionSet = true
-		input.Description = &value
-	}
-	if request.RemoveAvatar && len(request.GetAvatarData()) > 0 {
-		return input, domain.ErrValidation
-	}
-	if request.RemoveAvatar {
-		input.AvatarURLSet = true
-	}
-	if input.Name == nil && input.UserTag == nil && !input.DescriptionSet && !input.AvatarURLSet && len(request.GetAvatarData()) == 0 {
-		return input, domain.ErrValidation
-	}
-	return input, nil
-}
-
-func (s *Server) userResponse(user domain.User) *userv1.UserProfileResponse {
-	response := &userv1.UserProfileResponse{
-		UserId:         int32(user.ID),
-		Name:           user.Name,
-		UserTag:        user.UserTag,
-		BirthDate:      dateFromTime(user.BirthDate),
-		CreatedAt:      timestamppb.New(user.CreatedAt),
-		FollowersCount: user.FollowersCount,
-	}
-	if user.Description != nil {
-		description := *user.Description
-		response.Description = &description
-	}
-	if user.AvatarURL != nil {
-		avatarURL := images.PublicURL(s.baseURL, *user.AvatarURL)
-		response.AvatarUrl = &avatarURL
-	}
-	return response
-}
-
-func (s *Server) publicUserResponse(user domain.User) *userv1.PublicUserResponse {
-	response := &userv1.PublicUserResponse{
-		UserId:         int32(user.ID),
-		Name:           user.Name,
-		UserTag:        user.UserTag,
-		CreatedAt:      timestamppb.New(user.CreatedAt),
-		FollowersCount: user.FollowersCount,
-		IsSubscribed:   user.IsSubscribed,
-	}
-	if user.Description != nil {
-		description := *user.Description
-		response.Description = &description
-	}
-	if user.AvatarURL != nil {
-		avatarURL := images.PublicURL(s.baseURL, *user.AvatarURL)
-		response.AvatarUrl = &avatarURL
-	}
-	return response
 }
 
 func userError(err error, fallback string) error {

@@ -11,13 +11,11 @@ import (
 	"2026_2_PinPals/chat_service/usecase"
 	chatv1 "2026_2_PinPals/gen/chat/v1"
 	"2026_2_PinPals/pkg/grpcmiddleware"
-	"2026_2_PinPals/pkg/images"
 	"2026_2_PinPals/pkg/middleware"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const streamBufferSize = 32
@@ -83,7 +81,7 @@ func (s *Server) CreateChat(
 	if err != nil {
 		return nil, chatError(err, "не удалось создать чат")
 	}
-	return s.chatResponse(chat), nil
+	return s.toProtoChat(chat), nil
 }
 
 func (s *Server) ListChats(
@@ -98,11 +96,7 @@ func (s *Server) ListChats(
 	if err != nil {
 		return nil, chatError(err, "не удалось получить список чатов")
 	}
-	response := &chatv1.ListChatsResponse{Items: make([]*chatv1.ChatResponse, 0, len(chats))}
-	for _, chat := range chats {
-		response.Items = append(response.Items, s.chatResponse(chat))
-	}
-	return response, nil
+	return toProtoChatList(chats, s.toProtoChat), nil
 }
 
 func (s *Server) ListMessages(
@@ -124,11 +118,7 @@ func (s *Server) ListMessages(
 	if err != nil {
 		return nil, chatError(err, "не удалось получить сообщения")
 	}
-	response := &chatv1.ListMessagesResponse{Items: make([]*chatv1.MessageResponse, 0, len(messages))}
-	for _, message := range messages {
-		response.Items = append(response.Items, messageResponseFromDomain(message))
-	}
-	return response, nil
+	return toProtoMessageList(messages), nil
 }
 
 func (s *Server) SendMessage(
@@ -151,8 +141,8 @@ func (s *Server) SendMessage(
 	if err != nil {
 		return nil, chatError(err, "не удалось отправить сообщение")
 	}
-	s.hub.publish(int(request.GetChatId()), messageEvent(message))
-	return messageResponseFromDomain(message), nil
+	s.hub.publish(int(request.GetChatId()), toProtoMessageEvent(message))
+	return toProtoMessage(message), nil
 }
 
 func (s *Server) DeleteMessage(
@@ -169,7 +159,7 @@ func (s *Server) DeleteMessage(
 	if err := s.service.DeleteMessage(ctx, int(request.GetChatId()), int(request.GetMessageId()), userID); err != nil {
 		return nil, chatError(err, "не удалось удалить сообщение")
 	}
-	s.hub.publish(int(request.GetChatId()), deletedEvent(int(request.GetChatId()), int(request.GetMessageId())))
+	s.hub.publish(int(request.GetChatId()), toProtoDeletedEvent(int(request.GetChatId()), int(request.GetMessageId())))
 	return &emptypb.Empty{}, nil
 }
 
@@ -274,7 +264,7 @@ func (s *Server) handleStreamMessage(
 				return s.sendStreamError(stream, "не удалось отправить сообщение")
 			}
 		}
-		s.hub.publish(chatID, messageEvent(message))
+		s.hub.publish(chatID, toProtoMessageEvent(message))
 		return nil
 	case *chatv1.ChatClientFrame_Invalid:
 		return s.sendStreamError(stream, "некорректный JSON")
@@ -292,64 +282,6 @@ func (s *Server) sendStreamError(stream chatv1.ChatService_ConnectServer, messag
 	return stream.Send(&chatv1.ChatServerFrame{
 		Event: &chatv1.ChatServerFrame_Error{Error: &chatv1.ChatErrorEvent{Error: message}},
 	})
-}
-
-func (s *Server) chatResponse(chat domain.Chat) *chatv1.ChatResponse {
-	participant := &chatv1.ParticipantResponse{
-		UserId:  int32(chat.Participant.ID),
-		Name:    chat.Participant.Name,
-		UserTag: chat.Participant.UserTag,
-	}
-	if chat.Participant.AvatarURL != nil {
-		avatarURL := images.PublicURL(s.baseURL, *chat.Participant.AvatarURL)
-		participant.AvatarUrl = &avatarURL
-	}
-	response := &chatv1.ChatResponse{
-		ChatId:      int32(chat.ID),
-		Name:        chat.Name,
-		Participant: participant,
-		CreatedAt:   timestamppb.New(chat.CreatedAt),
-		UpdatedAt:   timestamppb.New(chat.UpdatedAt),
-	}
-	if chat.LastMessage != nil {
-		response.LastMessage = messageResponseFromDomain(*chat.LastMessage)
-	}
-	return response
-}
-
-func messageResponseFromDomain(message domain.MessageView) *chatv1.MessageResponse {
-	response := &chatv1.MessageResponse{
-		MessageId:  int32(message.ID),
-		ChatId:     int32(message.ChatID),
-		AuthorId:   int32(message.AuthorID),
-		AuthorName: message.AuthorName,
-		AuthorTag:  message.AuthorTag,
-		Body:       message.Body,
-		CreatedAt:  timestamppb.New(message.CreatedAt),
-	}
-	if message.RelatedTo != nil {
-		relatedTo := int32(*message.RelatedTo)
-		response.RelatedTo = &relatedTo
-	}
-	if message.DeletedAt != nil {
-		response.DeletedAt = timestamppb.New(*message.DeletedAt)
-	}
-	return response
-}
-
-func messageEvent(message domain.MessageView) *chatv1.ChatServerFrame {
-	return &chatv1.ChatServerFrame{
-		Event: &chatv1.ChatServerFrame_Message{Message: &chatv1.ChatMessageEvent{Message: messageResponseFromDomain(message)}},
-	}
-}
-
-func deletedEvent(chatID, messageID int) *chatv1.ChatServerFrame {
-	return &chatv1.ChatServerFrame{
-		Event: &chatv1.ChatServerFrame_MessageDeleted{MessageDeleted: &chatv1.ChatMessageDeletedEvent{
-			ChatId:    int32(chatID),
-			MessageId: int32(messageID),
-		}},
-	}
 }
 
 func chatError(err error, fallback string) error {
