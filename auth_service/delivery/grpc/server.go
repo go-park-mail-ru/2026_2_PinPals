@@ -52,7 +52,7 @@ func (s *Server) Register(
 		return nil, status.Error(codes.InvalidArgument, "некорректные данные регистрации")
 	}
 
-	birthDate, err := timeFromDate(request.BirthDate)
+	birthDate, err := grpcapi.TimeFromDate(request.BirthDate)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, "некорректная дата рождения")
 	}

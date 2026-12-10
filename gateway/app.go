@@ -16,6 +16,11 @@ import (
 	pinv1 "2026_2_PinPals/gen/pin/v1"
 	userv1 "2026_2_PinPals/gen/user/v1"
 
+	"2026_2_PinPals/gateway/handler"
+	"2026_2_PinPals/gateway/handler/auth"
+	"2026_2_PinPals/gateway/handler/chat"
+	"2026_2_PinPals/gateway/handler/pin"
+	"2026_2_PinPals/gateway/handler/user"
 	"2026_2_PinPals/pkg/middleware"
 	"2026_2_PinPals/pkg/server"
 
@@ -75,16 +80,21 @@ func Run(ctx context.Context) error {
 	}
 	defer chatConn.Close()
 
-	// Создаём типизированные gRPC-клиенты.
-	handler := NewHandler(
-		authv1.NewAuthServiceClient(authConn),
-		pinv1.NewPinServiceClient(pinConn),
-		userv1.NewUserServiceClient(userConn),
-		chatv1.NewChatServiceClient(chatConn),
-		cfg,
-	)
+	rpc := handler.RPC{Logger: slog.Default()}
+	authHandler := auth.NewHandler(authv1.NewAuthServiceClient(authConn), rpc, cfg.tokenTTL, cfg.secureCookies)
+	userHandler := user.NewHandler(userv1.NewUserServiceClient(userConn), rpc, cfg.secureCookies)
+	pinHandler := pin.NewHandler(pinv1.NewPinServiceClient(pinConn), rpc)
+	chatHandler := chat.NewHandler(chatv1.NewChatServiceClient(chatConn), rpc, cfg.allowedOrigins)
 
-	var httpHandler http.Handler = handler
+	var httpHandler http.Handler = handler.Routes{
+		Auth:        authHandler.ServeAuth,
+		Users:       userHandler.ServeUsers,
+		Pins:        pinHandler.ServePins,
+		Desks:       pinHandler.ServeDesks,
+		Chats:       chatHandler.ServeChats,
+		PublicDesks: pinHandler.ServePublicDesks,
+		Image:       pinHandler.ServeImage,
+	}
 
 	// HTTP middleware остаются только на gateway.
 	httpHandler = middleware.CORS(

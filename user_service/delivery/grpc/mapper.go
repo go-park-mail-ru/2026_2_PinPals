@@ -2,6 +2,7 @@ package grpc
 
 import (
 	userv1 "2026_2_PinPals/gen/user/v1"
+	"2026_2_PinPals/pkg/grpcapi"
 	"2026_2_PinPals/pkg/images"
 	"2026_2_PinPals/user_service/domain"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -56,7 +57,7 @@ func (s *Server) toProtoUserProfile(user domain.User) *userv1.UserProfileRespons
 		UserId:         int32(user.ID),
 		Name:           user.Name,
 		UserTag:        user.UserTag,
-		BirthDate:      dateFromTime(user.BirthDate),
+		BirthDate:      grpcapi.DateFromTime(user.BirthDate),
 		CreatedAt:      timestamppb.New(user.CreatedAt),
 		FollowersCount: user.FollowersCount,
 	}
