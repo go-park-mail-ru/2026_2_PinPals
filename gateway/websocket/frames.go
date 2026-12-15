@@ -1,14 +1,12 @@
 package websocket
 
 import (
-	"encoding/json"
-	"errors"
-	"io"
-	"strings"
-
 	"2026_2_PinPals/gateway/dto"
 	chatv1 "2026_2_PinPals/gen/chat/v1"
+	"2026_2_PinPals/pkg/httpx"
 )
+
+//go:generate go run github.com/mailru/easyjson/easyjson -all -disallow_unknown_fields frames.go
 
 type websocketClientFrame struct {
 	Type      string `json:"type"`
@@ -33,18 +31,8 @@ type websocketErrorEvent struct {
 }
 
 func decodeWebSocketPayload(payload []byte) *chatv1.ChatClientFrame {
-	trimmed := strings.TrimSpace(string(payload))
-	if trimmed == "" || trimmed[0] != '{' {
-		return &chatv1.ChatClientFrame{Frame: &chatv1.ChatClientFrame_Invalid{Invalid: &chatv1.ChatInvalidFrame{}}}
-	}
 	var input websocketClientFrame
-	decoder := json.NewDecoder(strings.NewReader(string(payload)))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&input); err != nil {
-		return &chatv1.ChatClientFrame{Frame: &chatv1.ChatClientFrame_Invalid{Invalid: &chatv1.ChatInvalidFrame{}}}
-	}
-	var extra json.RawMessage
-	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
+	if err := httpx.UnmarshalObject(payload, &input); err != nil {
 		return &chatv1.ChatClientFrame{Frame: &chatv1.ChatClientFrame_Invalid{Invalid: &chatv1.ChatInvalidFrame{}}}
 	}
 	if input.Type != "message" {

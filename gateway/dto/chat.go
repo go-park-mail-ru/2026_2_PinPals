@@ -1,5 +1,7 @@
 package dto
 
+//go:generate go run github.com/mailru/easyjson/easyjson -all -disallow_unknown_fields chat.go
+
 import (
 	"time"
 

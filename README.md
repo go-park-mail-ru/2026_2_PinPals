@@ -1,7 +1,7 @@
 # 2026_2_PinPals
 Backend проекта Pinterest — команды PinPals
 
-> Для AI coding agents: перед анализом и изменением backend-кода прочитайте [AI_PROJECT_GUIDE.md](AI_PROJECT_GUIDE.md) — в нём описаны архитектура, структура, контракты, соглашения и команды проверки.
+> Для AI coding agents: перед анализом и изменением backend-кода прочитайте [AGENTS.md](AGENTS.md) — в нём описаны архитектура, структура, контракты, соглашения и команды проверки.
 
 ## Состав команды
 
@@ -34,9 +34,11 @@ Backend проекта Pinterest — команды PinPals
 
 ## Локальный запуск
 
+Исходники клиентского приложения находятся в отдельном репозитории. Для совместного запуска укажите в `.env` переменную `FRONTEND_DIST_PATH` с путём к каталогу готовой сборки с `index.html`. По умолчанию nginx монтирует `./dist` только для чтения. Без сборки доступны API и изображения, страницы сайта не предоставляются.
+
 1. Скопируйте `.env.example` в `.env` и задайте `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` и `AUTH_JWT_SECRET` (не короче 32 символов).
 2. Запустите сервисы командой `docker compose up --build` или `make run`.
-3. PostgreSQL доступен сервисам внутри compose-сети на `postgres:5432`. Порты HTTP-сервисов на хосте: `8001` (auth), `8002` (pins), `8003` (users), `8004` (chat).
+3. PostgreSQL доступен сервисам внутри compose-сети на `postgres:5432`. Единая точка входа для frontend и API — nginx на `http://localhost:80`; внутренние gateway и сервисы напрямую наружу не публикуются.
 
 ### Изображения
 
@@ -44,11 +46,11 @@ Backend проекта Pinterest — команды PinPals
 
 ### OpenAPI
 
-OpenAPI-файлы генерируются workflow `.github/workflows/openapi.yml` и доступны как артефакт GitHub Actions; публикация GitHub Pages выполняется при push в `develop`. Swagger UI не входит в runtime-маршруты сервисов.
+OpenAPI-файлы генерируются workflow `.github/workflows/openapi.yml` и доступны как артефакт GitHub Actions; публикация GitHub Pages выполняется при push в `develop`. Swagger UI не входит в runtime-маршруты сервисов. Контракт социальных маршрутов находится в `docs/social/openapi.yaml`.
 
 ### Чаты и WebSocket
 
-`chat_service` доступен на `http://localhost:8004`. Все методы требуют авторизацию через `access_token` (HttpOnly cookie или Bearer-токен). Для HTTP-запросов, изменяющих состояние и использующих cookie, также требуется `X-CSRF-Token`.
+`chat_service` доступен через nginx по `/api/v1/chats`. Все методы требуют авторизацию через `access_token` (HttpOnly cookie или Bearer-токен). Для HTTP-запросов, изменяющих состояние и использующих cookie, также требуется `X-CSRF-Token`.
 
 - `POST /api/v1/chats` — создать личный чат или вернуть существующий (`{ "user_id": 42 }`).
 - `GET /api/v1/chats` — список чатов текущего пользователя с последним сообщением.
@@ -61,3 +63,41 @@ OpenAPI-файлы генерируются workflow `.github/workflows/openapi.
 ### Request ID и SQL-логи
 
 Каждый HTTP-запрос получает UUID в `X-Request-ID` (валидный UUID из входящего заголовка сохраняется). Единый `middleware.RequestLogger` добавляет ID в контекст и request-scoped `slog`-логгер; тот же ID возвращается в HTTP-ответе. Все логи обработчика и SQL-запросы через `pgx.QueryTracer` используют этот контекст. Для каждого входящего сообщения в WebSocket создаётся отдельный `request_id`, чтобы разные сообщения одного соединения можно было независимо искать в логах; логи самого соединения используют ID HTTP-handshake. Значения SQL-параметров намеренно не логируются.
+
+
+## Социальные функции
+
+Nginx проксирует `/api/` и `/images/` в gateway на том же домене, где раздаёт внешнюю сборку сайта. Gateway принимает HTTP и WebSocket, затем обращается к пяти сервисам по gRPC. Социальные маршруты описаны в `gateway/handler/social`, внутренний контракт — в `proto/social/v1/social.proto`. В Compose используется `SOCIAL_GRPC_ADDR=social_service:9000`. Порт метрик сервиса — 9100.
+
+Gateway передаёт cookie, Authorization, CSRF и идентификатор запроса через gRPC metadata. Social проверяет авторизацию с общим хранилищем отозванных JWT.
+
+Для открытия ссылки внешний клиент должен поддерживать маршрут `/share/{token}` и получать карточку через `GET /api/v1/social/shares/{token}`.
+
+| Метод | Путь | Поведение |
+|---|---|---|
+| POST | `/api/v1/social/shares` | Создать ссылку на публичный пин или публичную доску |
+| GET | `/api/v1/social/shares` | Список созданных ссылок с курсором `before_id` |
+| GET | `/api/v1/social/shares/{token}` | Получить карточку публичного пина или доски по токену |
+| DELETE | `/api/v1/social/shares/{shareID}` | Отозвать собственную ссылку |
+| GET, POST | `/api/v1/social/pins/{pinID}/comments` | Получить комментарии или добавить `{"body":"текст"}` |
+| PATCH, DELETE | `/api/v1/social/comments/{commentID}` | Изменить свой комментарий, удалить свой или комментарий под своим пином |
+| GET | `/api/v1/notifications` | Получить уведомления с курсором `before_id` |
+| GET | `/api/v1/notifications/unread-count` | Получить число непрочитанных |
+| PATCH | `/api/v1/notifications/{notificationID}/read` | Отметить своё уведомление прочитанным. Повторный запрос возвращает 204 |
+| PATCH | `/api/v1/notifications/read-all` | Отметить свои уведомления прочитанными |
+
+Параметры создания ссылки `resource_type` (`pin` или `desk`), `resource_id` и `expires_in_hours` (0 означает отсутствие срока). Токен хранится только как SHA-256-хеш, поэтому список ссылок показывает метаданные и позволяет отозвать ссылку. Пины публичной доски открываются с карточки шеринга через обычную страницу доски. Доступ по ссылке проверяется на каждом запросе и прекращается при удалении, отзыве, истечении срока или ограничении видимости доски.
+
+Комментарии ограничены 2000 символами. PostgreSQL создаёт уведомления атомарно вместе с комментарием, лайком или подпиской. Уведомление о комментарии содержит `comment_id`, а уведомление о подписке ссылается на подписавшегося пользователя. Списки принимают `limit` от 1 до 100. Изменяющие запросы с cookie используют заголовок `X-CSRF-Token`.
+
+## Проверки и доставка
+
+- `make tests` запускает Go-тесты.
+- `make cover` запускает Go-тесты и сквозной HTTP-тест с одноразовой PostgreSQL, объединяет покрытие и требует минимум 60% операторов. Сгенерированные моки, easyjson, protobuf и Go-код Swagger исключаются. Нужны Go, Python 3 и Docker.
+- `make generate-easyjson` обновляет закоммиченные кодеки. Gateway использует их для обычных JSON DTO и WebSocket. PATCH-запросы с явным `null` используют строгий декодер стандартной библиотеки для сохранения трёх состояний поля.
+
+
+GitHub Actions проверяет push и PR в `develop`, `dev`, `main` и `master`. После тестов и линтеров сборка проверяет все образы и старт Compose. Push в `main` или `master` запускает SSH-деплой проверенного коммита с GitHub environment `production`. Сервер получает конкретный SHA и ждёт запуска сервисов через `docker compose up --wait`, затем проверяет nginx, gateway и социальный API.
+
+Для деплоя задайте GitHub Actions secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. На сервере заранее настройте checkout и `.env`. Для публичного HTTPS укажите внешний origin в `APP_BASE_URL` и настройте завершение TLS на вашем входном прокси. Локально порт nginx задаётся `HTTP_PORT` (по умолчанию 80), а `APP_BASE_URL` должен содержать тот же порт.
+

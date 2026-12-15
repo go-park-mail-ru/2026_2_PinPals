@@ -2,53 +2,19 @@ package handler
 
 import (
 	"encoding/json"
-	"errors"
-	"io"
 	"math"
 	"mime"
 	"net/http"
 	"strconv"
 	"strings"
-)
 
-const maxJSONBodySize = 2 << 20
+	"2026_2_PinPals/pkg/httpx"
+)
 
 func ReadJSON[T any](w http.ResponseWriter, r *http.Request) (T, bool) {
 	var result T
-	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if r.Header.Get("Content-Type") == "" {
-		mediaType = "application/json"
-	} else if err != nil {
-		WriteError(w, http.StatusUnsupportedMediaType, "неподдерживаемый тип содержимого")
-		return result, false
-	}
-	if mediaType != "application/json" {
-		WriteError(w, http.StatusUnsupportedMediaType, "тип содержимого должен быть application/json")
-		return result, false
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodySize)
-	decoder := json.NewDecoder(r.Body)
-	var raw json.RawMessage
-	if err := decoder.Decode(&raw); err != nil {
-		writeDecodeError(w, err)
-		return result, false
-	}
-	if len(raw) == 0 || raw[0] != '{' {
-		WriteError(w, http.StatusBadRequest, "ожидался JSON-объект")
-		return result, false
-	}
-	var extra json.RawMessage
-	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
-		WriteError(w, http.StatusBadRequest, "тело запроса должно содержать один JSON-объект")
-		return result, false
-	}
-	strictDecoder := json.NewDecoder(strings.NewReader(string(raw)))
-	strictDecoder.DisallowUnknownFields()
-	if err := strictDecoder.Decode(&result); err != nil {
-		writeDecodeError(w, err)
-		return result, false
-	}
-	return result, true
+	err := httpx.DecodeJSON(w, r, &result)
+	return result, err == nil
 }
 
 func ParseRequestMediaType(w http.ResponseWriter, r *http.Request) (string, bool) {
@@ -66,15 +32,6 @@ func ParseRequestMediaType(w http.ResponseWriter, r *http.Request) (string, bool
 		return "", false
 	}
 	return mediaType, true
-}
-
-func writeDecodeError(w http.ResponseWriter, err error) {
-	var maxErr *http.MaxBytesError
-	if errors.As(err, &maxErr) {
-		WriteError(w, http.StatusRequestEntityTooLarge, "тело запроса слишком большое")
-		return
-	}
-	WriteError(w, http.StatusBadRequest, "некорректный JSON")
 }
 
 func ParseID(value string) (int, bool) {

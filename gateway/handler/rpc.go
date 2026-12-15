@@ -94,7 +94,7 @@ func (rpc RPC) WriteGRPCError(
 		rpc.Logger.ErrorContext(
 			r.Context(),
 			"gRPC service request failed",
-			"path", r.URL.Path,
+			"path", middleware.LogPath(r.URL.Path),
 			"code", code.String(),
 			"error", err,
 		)

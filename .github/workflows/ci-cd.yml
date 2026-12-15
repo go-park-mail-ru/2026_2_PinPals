@@ -1,0 +1,89 @@
+name: CI and deploy
+
+on:
+  push:
+    branches: [main, master, develop, dev]
+  pull_request:
+    branches: [main, master, develop, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pinpals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests and coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Generate easyjson codecs
+        run: make generate-easyjson && git diff --exit-code
+      - name: Enforce coverage >= 60%
+        run: make cover
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          args: ./...
+
+  build:
+    name: Build services and check Compose startup
+    runs-on: ubuntu-latest
+    needs: [tests, lint]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure CI environment
+        run: cp .env.example .env
+      - name: Build service images
+        run: docker compose build
+      - name: Start and check application
+        run: docker compose up -d --wait --wait-timeout 240 && bash scripts/smoke-compose.sh
+      - name: Report failed service logs
+        if: failure()
+        run: docker compose logs --no-color --tail 70
+
+  deploy:
+    name: Deploy production
+    runs-on: ubuntu-latest
+    needs: [build]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    environment: production
+    steps:
+      - name: Deploy over SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_HOST"
+          test -n "$DEPLOY_USER"
+          test -n "$DEPLOY_PATH"
+          test -n "$DEPLOY_SSH_KEY"
+          test -n "$DEPLOY_KNOWN_HOSTS"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Quote the directory as a single remote shell argument.
+          remote_path=$(python3 -c 'import os, shlex; print(shlex.quote(os.environ["DEPLOY_PATH"]))')
+          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $remote_path && git fetch origin '$GITHUB_SHA' && git checkout --detach '$GITHUB_SHA' && docker compose up -d --build --remove-orphans --wait --wait-timeout 240 && bash scripts/smoke-compose.sh"

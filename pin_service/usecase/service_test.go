@@ -10,8 +10,7 @@ import (
 )
 
 type fakePinRepository struct {
-	createResult domain.Pin
-	createErr    error
+	createErr error
 
 	listResult  []domain.Pin
 	listHasNext bool

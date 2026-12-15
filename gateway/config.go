@@ -15,10 +15,11 @@ type appConfig struct {
 	tokenTTL       time.Duration
 	secureCookies  bool
 
-	authGRPCAddr string
-	pinGRPCAddr  string
-	userGRPCAddr string
-	chatGRPCAddr string
+	authGRPCAddr   string
+	pinGRPCAddr    string
+	userGRPCAddr   string
+	chatGRPCAddr   string
+	socialGRPCAddr string
 }
 
 func loadConfig() appConfig {
@@ -65,6 +66,8 @@ func loadConfig() appConfig {
 			"USER_GRPC_ADDR",
 			"user_service:9000",
 		),
+
+		socialGRPCAddr: env("SOCIAL_GRPC_ADDR", "social_service:9000"),
 
 		chatGRPCAddr: env(
 			"CHAT_GRPC_ADDR",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 )
 
 type loggerContextKey struct{}
@@ -55,7 +56,7 @@ func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 			ctx := contextWithBaseLogger(r.Context(), logger)
 			ctx = RequestContext(ctx, requestID)
 			requestLogger := LoggerFromContext(ctx)
-			requestLogger.InfoContext(ctx, "http request", "method", r.Method, "path", r.URL.Path)
+			requestLogger.InfoContext(ctx, "http request", "method", r.Method, "path", LogPath(r.URL.Path))
 
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
@@ -72,4 +73,14 @@ func RequestContext(parent context.Context, requestID string) context.Context {
 
 func OperationContext(parent context.Context) context.Context {
 	return RequestContext(parent, RequestID(""))
+}
+
+// LogPath masks the bearer token in share URLs.
+func LogPath(path string) string {
+	for _, prefix := range []string{"/api/v1/social/shares/", "/share/"} {
+		if strings.HasPrefix(path, prefix) {
+			return prefix + "{id}"
+		}
+	}
+	return path
 }
