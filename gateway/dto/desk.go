@@ -1,5 +1,7 @@
 package dto
 
+//go:generate go run github.com/mailru/easyjson/easyjson -all -disallow_unknown_fields desk.go
+
 import (
 	"encoding/json"
 	"time"
@@ -14,6 +16,9 @@ type CreateDeskHTTPRequest struct {
 	FileData    string  `json:"file_data,omitempty"`
 }
 
+// An explicit JSON null clears fields, while omitted fields preserve them.
+//
+//easyjson:skip
 type UpdateDeskHTTPRequest struct {
 	Name             *string         `json:"name,omitempty"`
 	Description      json.RawMessage `json:"description,omitempty"`

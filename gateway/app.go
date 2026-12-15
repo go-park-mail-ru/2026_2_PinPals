@@ -14,12 +14,14 @@ import (
 	authv1 "2026_2_PinPals/gen/auth/v1"
 	chatv1 "2026_2_PinPals/gen/chat/v1"
 	pinv1 "2026_2_PinPals/gen/pin/v1"
+	socialv1 "2026_2_PinPals/gen/social/v1"
 	userv1 "2026_2_PinPals/gen/user/v1"
 
 	"2026_2_PinPals/gateway/handler"
 	"2026_2_PinPals/gateway/handler/auth"
 	"2026_2_PinPals/gateway/handler/chat"
 	"2026_2_PinPals/gateway/handler/pin"
+	"2026_2_PinPals/gateway/handler/social"
 	"2026_2_PinPals/gateway/handler/user"
 	"2026_2_PinPals/pkg/middleware"
 	"2026_2_PinPals/pkg/server"
@@ -80,6 +82,12 @@ func Run(ctx context.Context) error {
 	}
 	defer chatConn.Close()
 
+	socialConn, err := dialService(cfg.socialGRPCAddr)
+	if err != nil {
+		return fmt.Errorf("connect to social service: %w", err)
+	}
+	defer socialConn.Close()
+
 	rpc := handler.RPC{Logger: slog.Default()}
 	authHandler := auth.NewHandler(authv1.NewAuthServiceClient(authConn), rpc, cfg.tokenTTL, cfg.secureCookies)
 	userHandler := user.NewHandler(userv1.NewUserServiceClient(userConn), rpc, cfg.secureCookies)
@@ -95,6 +103,11 @@ func Run(ctx context.Context) error {
 		PublicDesks: pinHandler.ServePublicDesks,
 		Image:       pinHandler.ServeImage,
 	}
+
+	mux := http.NewServeMux()
+	mux.Handle("/", httpHandler)
+	social.NewHandler(socialv1.NewSocialServiceClient(socialConn), rpc, cfg.baseURL).Register(mux)
+	httpHandler = mux
 
 	// HTTP middleware остаются только на gateway.
 	httpHandler = middleware.CORS(

@@ -1,5 +1,7 @@
 package dto
 
+//go:generate go run github.com/mailru/easyjson/easyjson -all -disallow_unknown_fields pin.go
+
 import (
 	"encoding/json"
 	"time"
@@ -15,6 +17,9 @@ type ListPinsHTTPRequest struct {
 	} `json:"cursor,omitempty"`
 }
 
+// An explicit JSON null clears fields, while omitted fields preserve them.
+//
+//easyjson:skip
 type UpdatePinHTTPRequest struct {
 	Name             *string         `json:"name,omitempty"`
 	Description      json.RawMessage `json:"description,omitempty"`

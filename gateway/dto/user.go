@@ -1,5 +1,7 @@
 package dto
 
+//go:generate go run github.com/mailru/easyjson/easyjson -all -disallow_unknown_fields user.go
+
 import (
 	"encoding/json"
 	"time"
@@ -7,6 +9,9 @@ import (
 	userv1 "2026_2_PinPals/gen/user/v1"
 )
 
+// An explicit JSON null clears fields, while omitted fields preserve them.
+//
+//easyjson:skip
 type UserUpdateHTTPRequest struct {
 	Name             *string         `json:"name,omitempty"`
 	UserTag          *string         `json:"user_tag,omitempty"`
