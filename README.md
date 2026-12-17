@@ -108,19 +108,26 @@ Content-Length: 26
 
 ### Инъекции
 
+Проверка рассчитана на чистый учебный стенд ДЗ 3 и существующего автора 1.
+При повторе смените URL, поскольку поле уникально.
+
+```powershell
 @'
 {"name":"it's \"q\"; DROP TABLE pin;--","image_url":"https://a.io/2.png"}
 '@ | Set-Content -Encoding ascii body.json
-curl.exe -s -X POST localhost:8080/pins -H "Content-Type: application/json" --data-binary "@body.json"   # 201, сохранится как текст
-{"error":"invalid input"}
+curl.exe -s -i -X POST localhost:8080/pins -H "Content-Type: application/json" --data-binary "@body.json"
+psql-admin -c "SELECT name FROM pin WHERE image_url='https://a.io/2.png'"
+```
 
-psql-admin -c "SELECT count(*) FROM tag"
- count
--------
-     0
-psql-admin -c "SELECT name FROM pin ORDER BY pin_id DESC LIMIT 1"
- name
-------
+Контрольный ответ учебного приложения на PostgreSQL 17.12. ID и время зависят от запуска.
+
+```text
+HTTP/1.1 201 Created
+{"ID":1,"CreatorID":1,"ImageURL":"https://a.io/2.png","Name":"it's \"q\"; DROP TABLE pin;--","Description":null,"CreatedAt":"2026-12-16T05:04:25.192993+03:00","UpdatedAt":"2026-12-16T05:04:25.192993+03:00","DeletedAt":null}
+```
+
+В SELECT ожидается одна строка с именем `it's "q"; DROP TABLE pin;--`. Значение передаётся параметром SQL. При другом результате проверьте тело JSON, уникальность ссылки, пользователя и версию приложения. Исторический ответ 400 на этом теле воспроизвести не удалось.
+
 psql-admin -c "SELECT calls, query FROM pg_stat_statements WHERE query ILIKE '%FROM tag%'"
  calls |                          query
 -------+----------------------------------------------------------
@@ -132,7 +139,10 @@ psql-admin -c "SELECT calls, query FROM pg_stat_statements WHERE query ILIKE '%F
        |         LIMIT $2
 
 
-## Пул, max_connections, сеть, pg_hba.conf
+## 4. Пул, max_connections, сеть, pg_hba.conf
+
+Плановая ёмкость для трёх сервисов по две реплики с пулом до 10 равна 3 × 2 × 10 = 60. На роль разрешено 25 подключений, включая запас 5. Итого 3 × 25 = 75. Для migrator выделены ещё 3. Из 100 слотов 3 зарезервированы суперпользователю. Остаётся 100 − 75 − 3 − 3 = 19 обычных слотов на мониторинг, диагностику и запас. Это бюджет, лимиты ролей не резервируют соединения. Учебный app запускает один пул pin_svc до 10. Число 100 выбрано по бюджету, оптимальность под нагрузкой не исследовалась.
+
 
 psql-admin -c "SHOW max_connections" -c "SHOW listen_addresses" -c "SHOW superuser_reserved_connections"
 --
@@ -293,7 +303,13 @@ Start-Process reports\pgbadger.html
 
 Открывается страничка с статой по запросам
 
-### графана и Prometeus
+### 8.5. Grafana и Prometheus
+
+[Дашборд](deploy/monitoring/grafana/boards/pins.json) загружается из файлов через [provider](deploy/monitoring/grafana/provider.yml). На отдельном стенде ДЗ 3 после обновления Compose пересоздайте Grafana командой `docker compose up -d --force-recreate grafana` из deploy. Проверьте /d/pinpals-db/pins до и после `docker compose restart grafana`. Данные запрашиваются у Prometheus с UID pinpals-prom.
+
+[Запись под нагрузкой](perf_test/local/post.png) · [Чтение под нагрузкой](perf_test/local/get.png) · [Отчёт ДЗ 4](perf_test/README.md)
+
+
 
 Start-Process http://localhost:3000     # Grafana: admin / GRAFANA_PASSWORD из .env
 Start-Process http://localhost:9090     # Prometheus (можно проверять запросы в Graph)

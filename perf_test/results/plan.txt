@@ -1,0 +1,24 @@
+ANALYZE
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=10031.10..10033.55 rows=21 width=626) (actual time=19.075..22.584 rows=21 loops=1)
+   Buffers: shared hit=7579
+   ->  Gather Merge  (cost=10031.10..19754.08 rows=83334 width=626) (actual time=19.074..22.581 rows=21 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=7579
+         ->  Sort  (cost=9031.08..9135.24 rows=41667 width=626) (actual time=16.062..16.064 rows=19 loops=3)
+               Sort Key: created_at DESC, pin_id DESC
+               Sort Method: top-N heapsort  Memory: 59kB
+               Buffers: shared hit=7579
+               Worker 0:  Sort Method: top-N heapsort  Memory: 58kB
+               Worker 1:  Sort Method: top-N heapsort  Memory: 57kB
+               ->  Parallel Seq Scan on pin  (cost=0.00..7907.67 rows=41667 width=626) (actual time=0.034..10.068 rows=33333 loops=3)
+                     Filter: (deleted_at IS NULL)
+                     Buffers: shared hit=7491
+ Planning:
+   Buffers: shared hit=74
+ Planning Time: 0.176 ms
+ Execution Time: 22.623 ms
+(19 rows)
+

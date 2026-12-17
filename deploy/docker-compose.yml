@@ -78,6 +78,8 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
     volumes:
       - ./monitoring/grafana/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
+      - ./monitoring/grafana/provider.yml:/etc/grafana/provisioning/dashboards/pins.yml:ro
+      - ./monitoring/grafana/boards:/etc/grafana/boards:ro
     ports:
       - "127.0.0.1:3000:3000"
     networks: [pinpals]

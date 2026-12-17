@@ -1,0 +1,9 @@
+ calls  | total_ms | mean_ms |  rows  | shared_blks_hit | shared_blks_read | wal_bytes |                                                      sql                                                       
+--------+----------+---------+--------+-----------------+------------------+-----------+----------------------------------------------------------------------------------------------------------------
+ 301083 | 28426.23 |   0.094 | 301083 |         7802176 |                2 |  88357733 | INSERT INTO pin_tag_relation (pin_id, tag_id) SELECT $1, tag_id FROM tag WHERE tag_id = $2 AND EXISTS ( SELECT
+ 301083 | 16195.15 |   0.054 | 301083 |         2121030 |                2 |  38075157 | INSERT INTO tag (name) VALUES ($1) ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING tag_id
+ 100000 |  7644.50 |   0.076 | 100000 |          965096 |                2 |  85513730 | INSERT INTO pin ( creator_id, image_url, name, description ) VALUES ($1, $2, $3, $4) RETURNING pin_id, creator
+ 100000 |    81.14 |   0.001 |      0 |               0 |                0 |         0 | commit
+ 100000 |    67.67 |   0.001 |      0 |               0 |                0 |         0 | begin
+(5 rows)
+
