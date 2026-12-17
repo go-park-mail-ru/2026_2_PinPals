@@ -8,25 +8,6 @@ import (
 	"2026_2_PinPals/pkg/httpx"
 )
 
-func notificationDTO(v *pb.Notification) dto.NotificationResponse {
-	out := dto.NotificationResponse{
-		ID:           v.Id,
-		Type:         v.Type,
-		ResourceType: v.ResourceType,
-		ResourceID:   v.ResourceId,
-		CommentID:    v.CommentId,
-		ActorName:    v.ActorName,
-		ActorTag:     v.ActorTag,
-		CreatedAt:    v.CreatedAt.AsTime(),
-		ReadAt:       optionalTime(v.ReadAt),
-	}
-	if v.ActorId != nil {
-		id := int(*v.ActorId)
-		out.ActorID = &id
-	}
-	return out
-}
-
 func (h *Handler) unreadCount(w http.ResponseWriter, r *http.Request) {
 	v, ok := call(h, w, r, &pb.UnreadCountRequest{}, h.client.UnreadCount)
 	if !ok {
@@ -36,7 +17,6 @@ func (h *Handler) unreadCount(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) listNotifications(w http.ResponseWriter, r *http.Request) {
-
 	limit, before, ok := paginationParams(w, r)
 	if !ok {
 		return
@@ -46,12 +26,7 @@ func (h *Handler) listNotifications(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out := dto.NotificationListResponse{Items: make([]dto.NotificationResponse, 0, len(v.Items)),
-		NextBeforeID: v.NextBeforeId}
-	for _, item := range v.Items {
-		out.Items = append(out.Items, notificationDTO(item))
-	}
-	httpx.WriteJSON(w, http.StatusOK, out)
+	httpx.WriteJSON(w, http.StatusOK, dto.NotificationListToHTTP(v))
 }
 
 func (h *Handler) markRead(w http.ResponseWriter, r *http.Request) {

@@ -8,19 +8,6 @@ import (
 	"2026_2_PinPals/pkg/httpx"
 )
 
-func commentDTO(v *pb.Comment) dto.CommentResponse {
-	return dto.CommentResponse{
-		ID:         v.Id,
-		PinID:      int64(v.PinId),
-		AuthorID:   int(v.AuthorId),
-		AuthorName: v.AuthorName,
-		AuthorTag:  v.AuthorTag,
-		Body:       v.Body,
-		CreatedAt:  v.CreatedAt.AsTime(),
-		UpdatedAt:  v.UpdatedAt.AsTime(),
-	}
-}
-
 func (h *Handler) createComment(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "pinID")
 	if !ok {
@@ -35,7 +22,7 @@ func (h *Handler) createComment(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, commentDTO(v.Comment))
+	httpx.WriteJSON(w, http.StatusCreated, dto.CommentToHTTP(v.Comment))
 }
 
 func (h *Handler) updateComment(w http.ResponseWriter, r *http.Request) {
@@ -52,7 +39,7 @@ func (h *Handler) updateComment(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, commentDTO(v.Comment))
+	httpx.WriteJSON(w, http.StatusOK, dto.CommentToHTTP(v.Comment))
 }
 
 func (h *Handler) listComments(w http.ResponseWriter, r *http.Request) {
@@ -71,12 +58,7 @@ func (h *Handler) listComments(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out := dto.CommentListResponse{Items: make([]dto.CommentResponse, 0, len(v.Items)),
-		NextBeforeID: v.NextBeforeId}
-	for _, item := range v.Items {
-		out.Items = append(out.Items, commentDTO(item))
-	}
-	httpx.WriteJSON(w, http.StatusOK, out)
+	httpx.WriteJSON(w, http.StatusOK, dto.CommentListToHTTP(v))
 }
 
 func (h *Handler) deleteComment(w http.ResponseWriter, r *http.Request) {

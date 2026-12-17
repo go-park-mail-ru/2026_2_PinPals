@@ -2,9 +2,9 @@ name: CI and deploy
 
 on:
   push:
-    branches: [main, master, develop, dev]
+    branches: [main, develop]
   pull_request:
-    branches: [main, master, develop, dev]
+    branches: [main, develop]
 
 permissions:
   contents: read
@@ -62,7 +62,7 @@ jobs:
     name: Deploy production
     runs-on: ubuntu-latest
     needs: [build]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: production
     steps:
       - name: Deploy over SSH
