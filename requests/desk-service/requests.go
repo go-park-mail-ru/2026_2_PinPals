@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"2026_2_PinPals/internal/validate"
 )
 
 var (
@@ -209,6 +211,12 @@ func (r *Repository) Create(
 		name = "Untitled desk"
 	}
 
+	if !validate.Name(name, 100) ||
+		(input.Description != nil && !validate.Text(*input.Description, 0, 1000)) ||
+		(input.AvatarImgURL != nil && !validate.HTTPURL(*input.AvatarImgURL, 2048)) {
+		return Desk{}, ErrInvalidInput
+	}
+
 	var desk Desk
 
 	err := r.pool.QueryRow(
@@ -279,7 +287,7 @@ func (r *Repository) ListPublic(
 	requesterID int,
 	limit int,
 ) ([]Desk, error) {
-	if limit < 1 {
+	if limit < 1 || limit > 100 {
 		return nil, ErrInvalidInput
 	}
 
@@ -397,8 +405,10 @@ func (r *Repository) Update(
 	deskID int,
 	input UpdateDeskInput,
 ) (Desk, error) {
-	if input.EntryStatus != nil &&
-		(*input.EntryStatus < 0 || *input.EntryStatus > 2) {
+	if (input.EntryStatus != nil && (*input.EntryStatus < 0 || *input.EntryStatus > 2)) ||
+		(input.Name != nil && !validate.Name(*input.Name, 100)) ||
+		(input.Description != nil && !validate.Text(*input.Description, 0, 1000)) ||
+		(input.AvatarImgURL != nil && !validate.HTTPURL(*input.AvatarImgURL, 2048)) {
 		return Desk{}, ErrInvalidInput
 	}
 

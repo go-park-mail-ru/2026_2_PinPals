@@ -1,0 +1,5 @@
+ calls | total_ms  | mean_ms |  rows  | shared_blks_hit | shared_blks_read | wal_bytes |                                                      sql                                                       
+-------+-----------+---------+--------+-----------------+------------------+-----------+----------------------------------------------------------------------------------------------------------------
+  7295 | 217750.66 |  29.849 | 153195 |        55223201 |                0 |         0 | SELECT pin_id, creator_id, image_url, name, description, created_at, updated_at, deleted_at FROM pin WHERE del
+(1 row)
+
