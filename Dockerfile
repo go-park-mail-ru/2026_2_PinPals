@@ -13,10 +13,10 @@ RUN go mod download
 COPY . .
 
 # Статически слинкованный бинарник; документация OpenAPI публикуется отдельным workflow.
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/app ./cmd/${SERVICE}
+RUN CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -ldflags="-s -w" -o /out/app ./cmd/${SERVICE}
 
 # ---------- Этап запуска ----------
-FROM --platform=linux/amd64 alpine:3.20
+FROM alpine:3.22
 
 WORKDIR /app
 

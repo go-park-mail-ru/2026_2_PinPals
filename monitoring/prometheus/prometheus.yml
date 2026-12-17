@@ -18,6 +18,10 @@ scrape_configs:
     static_configs:
       - targets: ["chat_service:9100"]
 
+  - job_name: social_service
+    static_configs:
+      - targets: ["social_service:9100"]
+
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]

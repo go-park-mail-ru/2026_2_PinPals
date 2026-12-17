@@ -17,12 +17,12 @@ type Config struct {
 }
 
 type AppConfig struct {
-	Port     string
-	BaseURL  string
+	Port        string
+	BaseURL     string
 	MetricsPort string
-	Env      string
-	LogLevel string
-	ImageDir string
+	Env         string
+	LogLevel    string
+	ImageDir    string
 }
 
 type PostgresConfig struct {
@@ -46,12 +46,12 @@ type CORSConfig struct {
 func MustLoad() *Config {
 	cfg := &Config{
 		App: AppConfig{
-			Port:     getEnv("APP_PORT", "8000"),
-			BaseURL:  normalizeBaseURL(getEnv("APP_BASE_URL", "http://localhost:8000")),
+			Port:        getEnv("APP_PORT", "8000"),
+			BaseURL:     normalizeBaseURL(getEnv("APP_BASE_URL", "http://localhost:8000")),
 			MetricsPort: getEnv("METRICS_PORT", "9100"),
-			Env:      getEnv("APP_ENV", "development"),
-			LogLevel: getEnv("LOG_LEVEL", "info"),
-			ImageDir: getEnv("IMAGE_DIR", "./images"),
+			Env:         getEnv("APP_ENV", "development"),
+			LogLevel:    getEnv("LOG_LEVEL", "info"),
+			ImageDir:    getEnv("IMAGE_DIR", "./images"),
 		},
 		Postgres: PostgresConfig{
 			Host:     getEnv("POSTGRES_HOST", "postgres"),

@@ -99,7 +99,7 @@ func RunGRPC(
 
 	// Метрики остаются доступны Prometheus.
 	metricsServer := metrics.NewServer(
-		":"+cfg.App.MetricsPort,
+		":" + cfg.App.MetricsPort,
 	)
 
 	go func() {

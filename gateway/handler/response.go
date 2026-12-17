@@ -1,27 +1,16 @@
 package handler
 
 import (
-	"encoding/json"
+	"2026_2_PinPals/pkg/httpx"
 	"net/http"
 )
 
 func WriteJSON(w http.ResponseWriter, statusCode int, value any) {
-	data, err := json.Marshal(value)
-	if err != nil {
-		WriteError(w, http.StatusInternalServerError, "не удалось сформировать ответ")
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(statusCode)
-
-	_, _ = w.Write(data)
+	httpx.WriteJSON(w, statusCode, value)
 }
 
 func WriteError(w http.ResponseWriter, statusCode int, message string) {
-	WriteJSON(w, statusCode, map[string]string{
-		"error": message,
-	})
+	httpx.WriteError(w, statusCode, message)
 }
 
 func MethodNotAllowed(w http.ResponseWriter) {

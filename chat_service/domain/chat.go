@@ -28,12 +28,12 @@ type Participant struct {
 // Author profile fields are deliberately kept out of this entity to avoid
 // duplicating user data in every stored message.
 type Message struct {
-	ID        int       `json:"message_id"`
-	ChatID    int       `json:"chat_id"`
-	AuthorID  int       `json:"author_id"`
-	Body      string    `json:"body"`
-	RelatedTo *int      `json:"related_to,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        int        `json:"message_id"`
+	ChatID    int        `json:"chat_id"`
+	AuthorID  int        `json:"author_id"`
+	Body      string     `json:"body"`
+	RelatedTo *int       `json:"related_to,omitempty"`
+	CreatedAt time.Time  `json:"created_at"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 }
 
