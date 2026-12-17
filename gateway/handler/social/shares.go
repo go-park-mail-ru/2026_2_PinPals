@@ -7,19 +7,7 @@ import (
 	dto "2026_2_PinPals/gateway/dto/social"
 	pb "2026_2_PinPals/gen/social/v1"
 	"2026_2_PinPals/pkg/httpx"
-	"2026_2_PinPals/pkg/images"
 )
-
-func shareDTO(v *pb.Share) dto.ShareResponse {
-	return dto.ShareResponse{
-		ID:           v.Id,
-		ResourceType: v.ResourceType,
-		ResourceID:   int64(v.ResourceId),
-		CreatedAt:    v.CreatedAt.AsTime(),
-		ExpiresAt:    optionalTime(v.ExpiresAt),
-		RevokedAt:    optionalTime(v.RevokedAt),
-	}
-}
 
 func (h *Handler) createShare(w http.ResponseWriter, r *http.Request) {
 	var input dto.CreateShareRequest
@@ -38,7 +26,7 @@ func (h *Handler) createShare(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	response := shareDTO(result.Share)
+	response := dto.ShareToHTTP(result.Share)
 	response.URL = h.baseURL + "/share/" + result.Token
 	httpx.WriteJSON(w, http.StatusCreated, response)
 }
@@ -50,26 +38,10 @@ func (h *Handler) getShare(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out := dto.ShareViewResponse{
-		ShareID:      v.ShareId,
-		ResourceType: v.ResourceType,
-		ResourceID:   int64(v.ResourceId),
-		Title:        v.Title,
-		Description:  v.Description,
-		OwnerID:      int(v.OwnerId),
-		OwnerName:    v.OwnerName,
-		OwnerTag:     v.OwnerTag,
-		CreatedAt:    v.CreatedAt.AsTime(),
-	}
-	if v.ImageUrl != nil {
-		url := images.PublicURL("", *v.ImageUrl)
-		out.ImageURL = &url
-	}
-	httpx.WriteJSON(w, http.StatusOK, out)
+	httpx.WriteJSON(w, http.StatusOK, dto.ShareViewToHTTP(v))
 }
 
 func (h *Handler) listShares(w http.ResponseWriter, r *http.Request) {
-
 	limit, before, ok := paginationParams(w, r)
 	if !ok {
 		return
@@ -79,12 +51,7 @@ func (h *Handler) listShares(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out := dto.ShareListResponse{Items: make([]dto.ShareResponse, 0, len(v.Items)),
-		NextBeforeID: v.NextBeforeId}
-	for _, item := range v.Items {
-		out.Items = append(out.Items, shareDTO(item))
-	}
-	httpx.WriteJSON(w, http.StatusOK, out)
+	httpx.WriteJSON(w, http.StatusOK, dto.ShareListToHTTP(v))
 }
 
 func (h *Handler) revokeShare(w http.ResponseWriter, r *http.Request) {

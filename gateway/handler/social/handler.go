@@ -5,14 +5,12 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"2026_2_PinPals/gateway/handler"
 	pb "2026_2_PinPals/gen/social/v1"
 	"2026_2_PinPals/pkg/httpx"
 
 	"google.golang.org/grpc"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type Handler struct {
@@ -48,14 +46,6 @@ func call[Req, Resp any](
 	invoke func(context.Context, *Req, ...grpc.CallOption) (*Resp, error),
 ) (*Resp, bool) {
 	return handler.CallRPC(h.rpc, w, r, request, func(ctx context.Context, q *Req) (*Resp, error) { return invoke(ctx, q) })
-}
-
-func optionalTime(t *timestamppb.Timestamp) *time.Time {
-	if t == nil {
-		return nil
-	}
-	v := t.AsTime()
-	return &v
 }
 
 func paginationParams(w http.ResponseWriter, r *http.Request) (int, int64, bool) {
