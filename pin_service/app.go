@@ -5,13 +5,11 @@ import (
 	"log/slog"
 	"time"
 
-	grpcdelivery "2026_2_PinPals/pin_service/delivery/grpc"
-
+	pb "2026_2_PinPals/gen/festival/v1"
 	pinv1 "2026_2_PinPals/gen/pin/v1"
-
+	grpcdelivery "2026_2_PinPals/pin_service/delivery/grpc"
 	"2026_2_PinPals/pin_service/repository"
 	"2026_2_PinPals/pin_service/usecase"
-
 	"2026_2_PinPals/pkg/config"
 	"2026_2_PinPals/pkg/images"
 	"2026_2_PinPals/pkg/middleware"
@@ -65,7 +63,26 @@ func RegisterGRPC(
 		),
 	)
 
-	return nil
+	festivals := usecase.NewFestivals(repo)
+	pb.RegisterFestivalServiceServer(registrar, &grpcdelivery.FestivalServer{Service: festivals, Tokens: tokens})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := festivals.SettleDue(ctx); err != nil && ctx.Err() == nil {
+					logger.Error("festival settlement", "error", err)
+				}
+			}
+		}
+	}()
+	return func() { cancel(); <-done }
 }
 
 func Run(ctx context.Context) error {

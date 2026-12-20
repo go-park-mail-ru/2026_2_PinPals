@@ -1,6 +1,8 @@
 # 2026_2_PinPals
 Backend проекта Pinterest — команды PinPals
 
+[Фестивали — запуск, назначение администратора и API](FESTIVALS.md)
+
 > Для AI coding agents: перед анализом и изменением backend-кода прочитайте [AGENTS.md](AGENTS.md) — в нём описаны архитектура, структура, контракты, соглашения и команды проверки.
 
 ## Состав команды
@@ -80,7 +82,7 @@ Gateway передаёт cookie, Authorization, CSRF и идентификато
 | GET | `/api/v1/social/shares/{token}` | Получить карточку публичного пина или доски по токену |
 | DELETE | `/api/v1/social/shares/{shareID}` | Отозвать собственную ссылку |
 | GET, POST | `/api/v1/social/pins/{pinID}/comments` | Получить комментарии или добавить `{"body":"текст"}` |
-| PATCH, DELETE | `/api/v1/social/comments/{commentID}` | Изменить свой комментарий, удалить свой или комментарий под своим пином |
+| PATCH, DELETE | `/api/v1/social/comments/{commentID}` | Изменить или удалить свой комментарий. Админ также может удалить чужой |
 | GET | `/api/v1/notifications` | Получить уведомления с курсором `before_id` |
 | GET | `/api/v1/notifications/unread-count` | Получить число непрочитанных |
 | PATCH | `/api/v1/notifications/{notificationID}/read` | Отметить своё уведомление прочитанным. Повторный запрос возвращает 204 |

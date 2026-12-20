@@ -90,3 +90,13 @@ func UserSearchToHTTP(value *userv1.SearchUsersResponse) map[string]any {
 	}
 	return map[string]any{"users": items}
 }
+
+type SubscriptionItem struct {
+	UserID    int32   `json:"user_id"`
+	UserTag   string  `json:"user_tag"`
+	AvatarURL *string `json:"avatar_url"`
+}
+
+type SubscriptionList struct {
+	Users []SubscriptionItem `json:"users"`
+}

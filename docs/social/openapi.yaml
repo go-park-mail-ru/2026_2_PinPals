@@ -80,7 +80,7 @@ paths:
         '200': {description: Edited comment}
         '404': {description: Comment unavailable}
     delete:
-      summary: Delete a comment as its author or the owner of the pin
+      summary: Delete a comment as its author or an administrator
       responses:
         '204': {description: Comment removed}
         '404': {description: Comment unavailable}

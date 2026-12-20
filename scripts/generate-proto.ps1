@@ -21,7 +21,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host 'Generating protobuf code...'
-protoc -I proto --go_out=. --go_opt=module=2026_2_PinPals --go-grpc_out=. --go-grpc_opt=module=2026_2_PinPals google/type/date.proto auth/v1/auth.proto user/v1/user.proto pin/v1/pin.proto chat/v1/chat.proto social/v1/social.proto
+protoc -I proto --go_out=. --go_opt=module=2026_2_PinPals --go-grpc_out=. --go-grpc_opt=module=2026_2_PinPals google/type/date.proto auth/v1/auth.proto user/v1/user.proto pin/v1/pin.proto chat/v1/chat.proto social/v1/social.proto festival/v1/festival.proto
 if ($LASTEXITCODE -ne 0) {
     throw 'Protobuf code generation failed.'
 }

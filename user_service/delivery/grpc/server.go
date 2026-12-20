@@ -283,3 +283,19 @@ func updateError(err error) error {
 	}
 	return status.Error(codes.Internal, "не удалось обновить профиль")
 }
+
+func (s *Server) ListSubscriptions(ctx context.Context, request *userv1.ListSubscriptionsRequest) (*userv1.ListSubscriptionsResponse, error) {
+	uid, err := grpcmiddleware.UserID(ctx, s.tokens, false, false)
+	if err != nil {
+		return nil, err
+	}
+	users, err := s.subscription.ListSubscriptions(ctx, uid, int(request.GetLimit()), int(request.GetOffset()))
+	if err != nil {
+		return nil, userError(err, "не удалось получить подписки")
+	}
+	out := &userv1.ListSubscriptionsResponse{Users: make([]*userv1.SubscriptionItem, 0, len(users))}
+	for _, u := range users {
+		out.Users = append(out.Users, &userv1.SubscriptionItem{UserId: int32(u.ID), UserTag: u.UserTag, AvatarUrl: u.AvatarURL})
+	}
+	return out, nil
+}

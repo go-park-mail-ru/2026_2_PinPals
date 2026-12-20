@@ -57,3 +57,18 @@ func TestDeleteProfileUsesGoMockRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestListSubscriptions(t *testing.T) {
+	repo := mocks.NewMockSubscriptionRepository(gomock.NewController(t))
+	service := NewSubscriptionService(repo)
+	for _, v := range [][3]int{{0, 20, 0}, {1, 0, 0}, {1, 101, 0}, {1, 1, -1}} {
+		if _, err := service.ListSubscriptions(t.Context(), v[0], v[1], v[2]); err != domain.ErrValidation {
+			t.Fatalf("%v: %v", v, err)
+		}
+	}
+	repo.EXPECT().ListSubscriptions(gomock.Any(), 42, 100, 2).Return([]domain.User{{ID: 7}}, nil)
+	got, err := service.ListSubscriptions(t.Context(), 42, 100, 2)
+	if err != nil || len(got) != 1 || got[0].ID != 7 {
+		t.Fatalf("users=%v err=%v", got, err)
+	}
+}

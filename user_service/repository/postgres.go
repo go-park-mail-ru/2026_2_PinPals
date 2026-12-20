@@ -377,3 +377,24 @@ func (r *Repository) GetPublicProfile(
 
 	return user, nil
 }
+
+const queryListSubscriptions = `
+ SELECT u.user_id, u.user_tag, u.avatar_url
+ FROM subscription s
+ JOIN "user" u ON u.user_id = s.subscribee_id
+ WHERE s.subscriber_id = $1 AND u.deleted_at IS NULL
+ ORDER BY s.subscription_id DESC
+ LIMIT $2 OFFSET $3
+`
+
+func (r *Repository) ListSubscriptions(ctx context.Context, subscriberID, limit, offset int) ([]domain.User, error) {
+	rows, err := r.pool.Query(ctx, queryListSubscriptions, subscriberID, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.User, error) {
+		var u domain.User
+		err := row.Scan(&u.ID, &u.UserTag, &u.AvatarURL)
+		return u, err
+	})
+}

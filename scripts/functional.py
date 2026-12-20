@@ -89,6 +89,10 @@ def verify():
     suffix = uuid.uuid4().hex[:6]
     owner_id, owner_tag = user(owner, "owner")
     visitor_id, _ = user(visitor, "visitor")
+    if os.environ.get("TEST_ADMIN_PASSWORD"):
+        admin = Browser()
+        admin.call("POST", PFX + "/auth/login", 200, {"user_tag": "admin", "password": os.environ["TEST_ADMIN_PASSWORD"]})
+        assert admin.call("GET", PFX + "/festivals/me", 200)["is_admin"]
     anonymous.call("GET", PFX + "/users/me", 401)
     owner.call("GET", PFX + "/users/me", 200)
     owner.call("PATCH", PFX + "/users/me", 403, {"description": "blocked"}, csrf=False)
@@ -99,16 +103,37 @@ def verify():
     assert visitor.call("GET", PFX + f"/users/search?q={owner_tag}", 200)["users"]
     visitor.call("POST", PFX + f"/users/{owner_id}/subscription", 204)
 
+    subscriptions = PFX + "/users/me/subscriptions"
+    anonymous.call("GET", subscriptions, 401)
+    visitor.call("POST", subscriptions, 405)
+    for invalid in ("limit=0", "limit=101", "offset=-1", "offset=2147483648", "limit=abc"):
+        visitor.call("GET", subscriptions + "?" + invalid, 400)
+    assert owner.call("GET", subscriptions, 200)["users"] == []
+    page = visitor.call("GET", subscriptions + "?limit=1&offset=0", 200)["users"]
+    assert page == [{"user_id": owner_id, "user_tag": owner_tag, "avatar_url": None}]
+    assert visitor.call("GET", subscriptions + "?offset=1", 200)["users"] == []
+
+    def search_ids(client, resource, query):
+        url = PFX + "/" + resource + "s/search?" + urllib.parse.urlencode({"q": query})
+        return {row[resource + "_id"] for row in client.call("GET", url, 200)[resource + "s"]}
+
     filename = pathlib.Path("templates/pin1.jpg")
     pin = owner.call("POST", PFX + "/pins", 201, upload({"name": "Integration" + suffix, "tags": '["travel"]'}, filename))
     pin_id = pin["pin_id"]
     pin_endpoint = PFX + f"/pins/{pin_id}"
+    assert not anonymous.call("GET", pin_endpoint + "/festivals", 200)["participating"]
     image_path = urllib.parse.urlsplit(pin["image_url"]).path
     assert anonymous.call("GET", image_path, 200) == filename.read_bytes()
     anonymous.call("HEAD", image_path, 200)
     anonymous.call("GET", "/images/invalid.txt", 400)
     assert anonymous.call("GET", pin_endpoint, 200)["pin_id"] == pin_id
+    owner.call("PATCH", pin_endpoint, 200, {"name": "Букетик", "description": "Волшебные ромашки"})
+    for query in ("Бук", "кЕт", "ромашка", '"волшебные ромашки"', "роза OR ромашки"):
+        assert pin_id in search_ids(anonymous, "pin", query), query
+    assert pin_id not in search_ids(anonymous, "pin", "букетик -ромашки")
+    owner.call("PATCH", pin_endpoint, 200, {"name": "Integration" + suffix})
     owner.call("PATCH", pin_endpoint, 200, {"description": "new description"})
+    assert pin_id not in search_ids(anonymous, "pin", "ромашки")
     assert not owner.call("PATCH", pin_endpoint, 200, {"description": None}).get("description")
     visitor.call("PATCH", pin_endpoint, 403, {"name": "Unauthorized"})
     anonymous.call("POST", PFX + "/pins/search", 200, {"limit": 1})
@@ -125,6 +150,14 @@ def verify():
     owner.call("GET", PFX + "/desks/me", 200)
     anonymous.call("GET", PFX + f"/users/{owner_id}/desks", 200)
     anonymous.call("GET", PFX + f"/desks/search?q=Board{suffix}", 200)
+    private = owner.call("POST", PFX + "/desks", 201,
+                         {"name": "Букетик", "description": "Ромашки", "entry_status": 2})
+    for query in ("Бук", "ромашка"):
+        assert private["desk_id"] in search_ids(owner, "desk", query)
+        assert private["desk_id"] not in search_ids(visitor, "desk", query)
+        assert private["desk_id"] not in search_ids(anonymous, "desk", query)
+    owner.call("DELETE", PFX + f"/desks/{private['desk_id']}", 204)
+    assert private["desk_id"] not in search_ids(owner, "desk", "Бук")
     all_shares = PFX + "/social/shares"
     anonymous.call("GET", all_shares, 401)
     share = visitor.call("POST", all_shares, 201, {"resource_type": "pin", "resource_id": pin_id, "expires_in_hours": 1})
@@ -185,7 +218,8 @@ def verify():
         assert owner.call("GET", notifications + "/unread-count", 200)["count"] == before - 1
     owner.call("PATCH", notifications + "/read-all", 204)
     assert owner.call("GET", notifications + "/unread-count", 200)["count"] == 0
-    owner.call("DELETE", first_location, 204)
+    owner.call("DELETE", first_location, 404)
+    visitor.call("DELETE", first_location, 204)
     assert len(anonymous.call("GET", comments, 200)["items"]) == 1
 
     chat = owner.call("POST", PFX + "/chats", 201, {"user_id": visitor_id})
@@ -200,6 +234,7 @@ def verify():
 
     visitor.call("DELETE", pin_endpoint + "/like", 200)
     visitor.call("DELETE", PFX + f"/users/{owner_id}/subscription", 204)
+    assert visitor.call("GET", subscriptions, 200)["users"] == []
     owner.call("DELETE", board + f"/pins/{pin_id}", 204)
     owner.call("DELETE", board, 204)
     owner.call("DELETE", pin_endpoint, 204)

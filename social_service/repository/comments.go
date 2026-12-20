@@ -95,7 +95,7 @@ func (p *Postgres) DeleteComment(ctx context.Context, actorID int, commentID int
 	tag, err := p.pool.Exec(ctx, `UPDATE pin_comment c SET deleted_at=now(),updated_at=now()
 FROM pin p WHERE c.comment_id=$1 AND c.deleted_at IS NULL
 AND p.pin_id=c.pin_id AND p.deleted_at IS NULL
-AND (c.author_id=$2 OR p.creator_id=$2)`, commentID, actorID)
+AND (c.author_id=$2 OR EXISTS(SELECT FROM "user" WHERE user_id=$2 AND is_admin AND deleted_at IS NULL))`, commentID, actorID)
 	if err != nil {
 		return err
 	}

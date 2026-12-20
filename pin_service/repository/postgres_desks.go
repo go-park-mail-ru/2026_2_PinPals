@@ -173,7 +173,10 @@ const querySearchDesks = `
 		d.avatar_img_url, d.entry_status,
 		d.created_at, d.updated_at, d.deleted_at
 	FROM desk AS d
-	WHERE d.name_tsv @@ websearch_to_tsquery('russian', $1)
+	WHERE (
+        d.name_tsv @@ websearch_to_tsquery('russian', $1)
+        OR ($1 ~ '^[[:alnum:]]+$' AND d.name ILIKE '%' || $1 || '%')
+    )
 	  AND d.deleted_at IS NULL
 	  AND (
 	      d.entry_status = 0

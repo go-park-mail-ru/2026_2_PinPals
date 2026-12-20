@@ -31,6 +31,7 @@ func isValidImageName(name string) bool {
 }
 
 type PinRepository interface {
+	IsAdmin(context.Context, int) (bool, error)
 	Create(
 		ctx context.Context,
 		creatorID int,
@@ -200,7 +201,13 @@ func (s *Service) Delete(
 	}
 
 	if current.CreatorID != userID {
-		return domain.Pin{}, domain.ErrPinForbidden
+		admin, err := s.repository.IsAdmin(ctx, userID)
+		if err != nil {
+			return domain.Pin{}, err
+		}
+		if !admin {
+			return domain.Pin{}, domain.ErrPinForbidden
+		}
 	}
 
 	if err := s.repository.Delete(ctx, pinID); err != nil {
