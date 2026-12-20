@@ -34,6 +34,10 @@ Backend проекта Pinterest — команды PinPals
 - `fix/...` — Исправление багов и ошибок.
 
 
+## Обновление до схемы 027
+
+Перед обновлением существующего стенда прочитайте [UPGRADE.md](UPGRADE.md). Там описаны сохранение тома PostgreSQL, подключение общей ленты событий и тесты. Для свежего стенда Grafana слушает порт 3002 на локальном хосте.
+
 ## Локальный запуск
 
 Исходники клиентского приложения находятся в отдельном репозитории. Для совместного запуска укажите в `.env` переменную `FRONTEND_DIST_PATH` с путём к каталогу готовой сборки с `index.html`. По умолчанию nginx монтирует `./dist` только для чтения. Без сборки доступны API и изображения, страницы сайта не предоставляются.
@@ -55,12 +59,14 @@ OpenAPI-файлы генерируются workflow `.github/workflows/openapi.
 `chat_service` доступен через nginx по `/api/v1/chats`. Все методы требуют авторизацию через `access_token` (HttpOnly cookie или Bearer-токен). Для HTTP-запросов, изменяющих состояние и использующих cookie, также требуется `X-CSRF-Token`.
 
 - `POST /api/v1/chats` — создать личный чат или вернуть существующий (`{ "user_id": 42 }`).
-- `GET /api/v1/chats` — список чатов текущего пользователя с последним сообщением.
+- `GET /api/v1/chats` — список чатов текущего пользователя с последним сообщением, `unread_count` и `last_read_message_id`.
+- `PATCH /api/v1/chats/{chatID}/read` — отметить сообщения прочитанными.
+- `GET /api/v1/chats/ws` — общий WebSocket для активных диалогов.
 - `GET /api/v1/chats/{chatID}/messages?limit=50&before_id=123` — история сообщений; `limit` от 1 до 100, сообщения возвращаются в хронологическом порядке.
 - `POST /api/v1/chats/{chatID}/messages` — отправить сообщение HTTP-запросом (`{ "body": "Привет", "related_to": 123 }`). Новое сообщение также рассылается активным WebSocket-клиентам чата.
 - `GET /api/v1/chats/{chatID}/ws` — WebSocket для отправки и получения сообщений. Клиент отправляет JSON `{ "type": "message", "body": "Привет", "related_to": 123 }`; сервер рассылает событие `{ "type": "message", "message": { ... } }`. Ошибки соединения возвращаются как `{ "type": "error", "error": "..." }`.
 
-В WebSocket используются ping/pong, ограничение размера входящего сообщения и отдельная очередь записи на соединение. Рассылка выполняется в пределах одного экземпляра `chat_service`; для нескольких экземпляров потребуется внешний broker/pub-sub.
+В WebSocket используются ping/pong, ограничение размера входящего сообщения и отдельная очередь записи на соединение. Сокет диалога использует локальный Hub. Общий поток получает события из PostgreSQL после фиксации транзакции.
 
 ### Request ID и SQL-логи
 
@@ -81,9 +87,10 @@ Gateway передаёт cookie, Authorization, CSRF и идентификато
 | GET | `/api/v1/social/shares` | Список созданных ссылок с курсором `before_id` |
 | GET | `/api/v1/social/shares/{token}` | Получить карточку публичного пина или доски по токену |
 | DELETE | `/api/v1/social/shares/{shareID}` | Отозвать собственную ссылку |
-| GET, POST | `/api/v1/social/pins/{pinID}/comments` | Получить комментарии или добавить `{"body":"текст"}` |
-| PATCH, DELETE | `/api/v1/social/comments/{commentID}` | Изменить или удалить свой комментарий. Админ также может удалить чужой |
-| GET | `/api/v1/notifications` | Получить уведомления с курсором `before_id` |
+| GET, POST | `/api/v1/social/pins/{pinID}/comments` | Получить комментарии с total_count и author_avatar_url или добавить ответ с необязательным parent_id |
+| PATCH, DELETE | `/api/v1/social/comments/{commentID}` | Изменить или удалить свой комментарий. Владелец пина и администратор также могут удалить чужой |
+| GET | `/api/v1/notifications` | Получить уведомления с actor_avatar_url, включая new_pin, с курсором `before_id` |
+| GET | `/api/v1/notifications/ws` | Входящие события уведомлений |
 | GET | `/api/v1/notifications/unread-count` | Получить число непрочитанных |
 | PATCH | `/api/v1/notifications/{notificationID}/read` | Отметить своё уведомление прочитанным. Повторный запрос возвращает 204 |
 | PATCH | `/api/v1/notifications/read-all` | Отметить свои уведомления прочитанными |

@@ -103,3 +103,24 @@ func parseMessagesQuery(r *http.Request) (int, int, bool) {
 	}
 	return limit, beforeID, limit >= 1 && limit <= 100 && beforeID >= 0 && int64(beforeID) <= math.MaxInt32
 }
+
+func (h *Handler) markRead(w http.ResponseWriter, r *http.Request, chatID int) {
+	if r.Method != http.MethodPatch {
+		handler.MethodNotAllowed(w)
+		return
+	}
+	var input dto.ReadChatRequest
+	if r.ContentLength != 0 {
+		var ok bool
+		input, ok = handler.ReadJSON[dto.ReadChatRequest](w, r)
+		if !ok {
+			return
+		}
+	}
+	q := &chatv1.MarkReadRequest{ChatId: int32(chatID), LastReadMessageId: input.LastReadMessageID}
+	if _, ok := handler.CallRPC(h.rpc, w, r, q, func(ctx context.Context, q *chatv1.MarkReadRequest) (*emptypb.Empty, error) {
+		return h.client.MarkRead(ctx, q)
+	}); ok {
+		w.WriteHeader(http.StatusNoContent)
+	}
+}

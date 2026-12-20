@@ -5,6 +5,7 @@ import (
 
 	pb "2026_2_PinPals/gen/social/v1"
 	"2026_2_PinPals/pkg/images"
+
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -17,7 +18,7 @@ func optionalTime(t *timestamppb.Timestamp) *time.Time {
 }
 
 func CommentToHTTP(v *pb.Comment) CommentResponse {
-	return CommentResponse{
+	return CommentResponse{ParentID: v.ParentId, AuthorAvatarURL: avatar(v.AuthorAvatarUrl),
 		ID:         v.Id,
 		PinID:      int64(v.PinId),
 		AuthorID:   int(v.AuthorId),
@@ -30,7 +31,7 @@ func CommentToHTTP(v *pb.Comment) CommentResponse {
 }
 
 func CommentListToHTTP(v *pb.ListCommentsResponse) CommentListResponse {
-	out := CommentListResponse{
+	out := CommentListResponse{TotalCount: v.TotalCount,
 		Items:        make([]CommentResponse, 0, len(v.Items)),
 		NextBeforeID: v.NextBeforeId,
 	}
@@ -82,7 +83,7 @@ func ShareListToHTTP(v *pb.ListSharesResponse) ShareListResponse {
 }
 
 func NotificationToHTTP(v *pb.Notification) NotificationResponse {
-	out := NotificationResponse{
+	out := NotificationResponse{ActorAvatarURL: avatar(v.ActorAvatarUrl),
 		ID:           v.Id,
 		Type:         v.Type,
 		ResourceType: v.ResourceType,
@@ -109,4 +110,12 @@ func NotificationListToHTTP(v *pb.ListNotificationsResponse) NotificationListRes
 		out.Items = append(out.Items, NotificationToHTTP(item))
 	}
 	return out
+}
+
+func avatar(v *string) *string {
+	if v == nil || *v == "" {
+		return nil
+	}
+	u := images.PublicURL("", *v)
+	return &u
 }

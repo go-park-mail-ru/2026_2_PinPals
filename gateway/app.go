@@ -18,6 +18,7 @@ import (
 	"2026_2_PinPals/gateway/handler/pin"
 	"2026_2_PinPals/gateway/handler/social"
 	"2026_2_PinPals/gateway/handler/user"
+	ws "2026_2_PinPals/gateway/websocket"
 	authv1 "2026_2_PinPals/gen/auth/v1"
 	chatv1 "2026_2_PinPals/gen/chat/v1"
 	festivalv1 "2026_2_PinPals/gen/festival/v1"
@@ -108,7 +109,10 @@ func Run(ctx context.Context) error {
 	mux := http.NewServeMux()
 	festival.Register(mux, festivalv1.NewFestivalServiceClient(pinConn), rpc, cfg.baseURL)
 	mux.Handle("/", httpHandler)
-	social.NewHandler(socialv1.NewSocialServiceClient(socialConn), rpc, cfg.baseURL).Register(mux)
+	socialHandler := social.NewHandler(socialv1.NewSocialServiceClient(socialConn), rpc, cfg.baseURL)
+	socialHandler.Register(mux)
+	mux.HandleFunc("GET /api/v1/chats/ws", chatHandler.Watch)
+	mux.HandleFunc("GET /api/v1/notifications/ws", socialHandler.Watch(ws.OriginCheck(cfg.allowedOrigins)))
 	httpHandler = mux
 
 	// HTTP middleware остаются только на gateway.

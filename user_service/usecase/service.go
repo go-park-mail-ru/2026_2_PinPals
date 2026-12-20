@@ -3,8 +3,10 @@ package usecase
 import (
 	"context"
 	"strings"
+	"time"
 	"unicode/utf8"
 
+	"2026_2_PinPals/pkg/birthdate"
 	"2026_2_PinPals/user_service/domain"
 )
 
@@ -39,7 +41,12 @@ func (s *Service) GetPublicProfile(
 }
 
 func (s *Service) UpdateProfile(ctx context.Context, userID int, input domain.UpdateProfileInput) (*domain.User, error) {
-	if userID < 1 || input.Name == nil && input.UserTag == nil && !input.DescriptionSet && !input.AvatarURLSet {
+	if input.BirthDate != nil {
+		if err := birthdate.Validate(*input.BirthDate, time.Now()); err != nil {
+			return nil, err
+		}
+	}
+	if userID < 1 || input.BirthDate == nil && input.Name == nil && input.UserTag == nil && !input.DescriptionSet && !input.AvatarURLSet {
 		return nil, domain.ErrValidation
 	}
 	if input.Name != nil {

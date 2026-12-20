@@ -17,7 +17,7 @@ func (h *Handler) createComment(w http.ResponseWriter, r *http.Request) {
 	if httpx.DecodeJSON(w, r, &input) != nil {
 		return
 	}
-	v, ok := call(h, w, r, &pb.CreateCommentRequest{PinId: int32(id),
+	v, ok := call(h, w, r, &pb.CreateCommentRequest{ParentId: input.ParentID, PinId: int32(id),
 		Body: input.Body}, h.client.CreateComment)
 	if !ok {
 		return
@@ -32,6 +32,10 @@ func (h *Handler) updateComment(w http.ResponseWriter, r *http.Request) {
 	}
 	var input dto.CommentRequest
 	if httpx.DecodeJSON(w, r, &input) != nil {
+		return
+	}
+	if input.ParentID != nil {
+		httpx.WriteError(w, 400, "нельзя менять родительский комментарий")
 		return
 	}
 	v, ok := call(h, w, r, &pb.UpdateCommentRequest{CommentId: id,

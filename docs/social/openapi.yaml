@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: PinPals Social API
-  version: 1.0.0
+  version: 1.1.0
 servers:
   - url: /
 security:
@@ -56,7 +56,7 @@ paths:
       - {name: pinID, in: path, required: true, schema: {type: integer, minimum: 1}}
     get:
       security: []
-      summary: List comments on a visible pin
+      summary: List comments with parent_id, author_avatar_url and total_count across pages
       parameters:
         - {$ref: '#/components/parameters/limit'}
         - {$ref: '#/components/parameters/before'}
@@ -64,8 +64,18 @@ paths:
         '200': {description: Items and optional next_before_id}
         '404': {description: Pin unavailable}
     post:
-      summary: Add a comment
-      requestBody: {$ref: '#/components/requestBodies/comment'}
+      summary: Add a comment or reply on the same pin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: {type: string, minLength: 1, maxLength: 2000}
+                parent_id: {type: integer, format: int64, minimum: 1}
       responses:
         '201': {description: Created comment}
         '400': {description: Invalid comment}
@@ -80,13 +90,19 @@ paths:
         '200': {description: Edited comment}
         '404': {description: Comment unavailable}
     delete:
-      summary: Delete a comment as its author or an administrator
+      summary: Delete as the comment author, pin owner or administrator
       responses:
         '204': {description: Comment removed}
         '404': {description: Comment unavailable}
+  /api/v1/notifications/ws:
+    get:
+      summary: Receive notification events by WebSocket
+      responses:
+        '101': {description: Subscribed to notifications of the authenticated user}
+        '401': {description: Authentication required}
   /api/v1/notifications:
     get:
-      summary: List one's notifications
+      summary: List notifications including new_pin with actor_avatar_url
       parameters:
         - {$ref: '#/components/parameters/limit'}
         - {$ref: '#/components/parameters/before'}

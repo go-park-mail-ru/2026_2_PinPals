@@ -13,10 +13,10 @@ func TestBuildUpdateProfileQueryKeepsUserInputAsArguments(t *testing.T) {
 	if strings.Contains(query, payload) {
 		t.Fatal("untrusted user input was interpolated into SQL")
 	}
-	if len(args) != 2 || args[1] != payload {
+	if len(args) != 8 || args[1] != &payload {
 		t.Fatalf("user input should be a bind argument, got %#v", args)
 	}
-	if !strings.Contains(query, "name = $2") {
+	if !strings.Contains(query, "name = COALESCE($2") {
 		t.Fatalf("expected fixed column and placeholder, got %s", query)
 	}
 }

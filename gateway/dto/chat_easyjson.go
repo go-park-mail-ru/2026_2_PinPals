@@ -216,7 +216,85 @@ func (v *SendMessageHTTPRequest) UnmarshalJSON(data []byte) error {
 func (v *SendMessageHTTPRequest) UnmarshalEasyJSON(l *jlexer.Lexer) {
 	easyjson9b8f5552Decode20262PinPalsGatewayDto1(l, v)
 }
-func easyjson9b8f5552Decode20262PinPalsGatewayDto2(in *jlexer.Lexer, out *MessageHTTP) {
+func easyjson9b8f5552Decode20262PinPalsGatewayDto2(in *jlexer.Lexer, out *ReadChatRequest) {
+	isTopLevel := in.IsStart()
+	if in.IsNull() {
+		if isTopLevel {
+			in.Consumed()
+		}
+		in.Skip()
+		return
+	}
+	in.Delim('{')
+	for !in.IsDelim('}') {
+		key := in.UnsafeFieldName(false)
+		in.WantColon()
+		switch key {
+		case "last_read_message_id":
+			if in.IsNull() {
+				in.Skip()
+				out.LastReadMessageID = nil
+			} else {
+				if out.LastReadMessageID == nil {
+					out.LastReadMessageID = new(int32)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					*out.LastReadMessageID = int32(in.Int32())
+				}
+			}
+		default:
+			in.AddError(&jlexer.LexerError{
+				Offset: in.GetPos(),
+				Reason: "unknown field",
+				Data:   key,
+			})
+		}
+		in.WantComma()
+	}
+	in.Delim('}')
+	if isTopLevel {
+		in.Consumed()
+	}
+}
+func easyjson9b8f5552Encode20262PinPalsGatewayDto2(out *jwriter.Writer, in ReadChatRequest) {
+	out.RawByte('{')
+	first := true
+	_ = first
+	if in.LastReadMessageID != nil {
+		const prefix string = ",\"last_read_message_id\":"
+		first = false
+		out.RawString(prefix[1:])
+		out.Int32(int32(*in.LastReadMessageID))
+	}
+	out.RawByte('}')
+}
+
+// MarshalJSON supports json.Marshaler interface
+func (v ReadChatRequest) MarshalJSON() ([]byte, error) {
+	w := jwriter.Writer{}
+	easyjson9b8f5552Encode20262PinPalsGatewayDto2(&w, v)
+	return w.Buffer.BuildBytes(), w.Error
+}
+
+// MarshalEasyJSON supports easyjson.Marshaler interface
+func (v ReadChatRequest) MarshalEasyJSON(w *jwriter.Writer) {
+	easyjson9b8f5552Encode20262PinPalsGatewayDto2(w, v)
+}
+
+// UnmarshalJSON supports json.Unmarshaler interface
+func (v *ReadChatRequest) UnmarshalJSON(data []byte) error {
+	r := jlexer.Lexer{Data: data}
+	easyjson9b8f5552Decode20262PinPalsGatewayDto2(&r, v)
+	return r.Error()
+}
+
+// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
+func (v *ReadChatRequest) UnmarshalEasyJSON(l *jlexer.Lexer) {
+	easyjson9b8f5552Decode20262PinPalsGatewayDto2(l, v)
+}
+func easyjson9b8f5552Decode20262PinPalsGatewayDto3(in *jlexer.Lexer, out *MessageHTTP) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -318,7 +396,7 @@ func easyjson9b8f5552Decode20262PinPalsGatewayDto2(in *jlexer.Lexer, out *Messag
 		in.Consumed()
 	}
 }
-func easyjson9b8f5552Encode20262PinPalsGatewayDto2(out *jwriter.Writer, in MessageHTTP) {
+func easyjson9b8f5552Encode20262PinPalsGatewayDto3(out *jwriter.Writer, in MessageHTTP) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -373,27 +451,27 @@ func easyjson9b8f5552Encode20262PinPalsGatewayDto2(out *jwriter.Writer, in Messa
 // MarshalJSON supports json.Marshaler interface
 func (v MessageHTTP) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjson9b8f5552Encode20262PinPalsGatewayDto2(&w, v)
+	easyjson9b8f5552Encode20262PinPalsGatewayDto3(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v MessageHTTP) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjson9b8f5552Encode20262PinPalsGatewayDto2(w, v)
+	easyjson9b8f5552Encode20262PinPalsGatewayDto3(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *MessageHTTP) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjson9b8f5552Decode20262PinPalsGatewayDto2(&r, v)
+	easyjson9b8f5552Decode20262PinPalsGatewayDto3(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *MessageHTTP) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjson9b8f5552Decode20262PinPalsGatewayDto2(l, v)
+	easyjson9b8f5552Decode20262PinPalsGatewayDto3(l, v)
 }
-func easyjson9b8f5552Decode20262PinPalsGatewayDto3(in *jlexer.Lexer, out *CreateChatHTTPRequest) {
+func easyjson9b8f5552Decode20262PinPalsGatewayDto4(in *jlexer.Lexer, out *CreateChatHTTPRequest) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -427,7 +505,7 @@ func easyjson9b8f5552Decode20262PinPalsGatewayDto3(in *jlexer.Lexer, out *Create
 		in.Consumed()
 	}
 }
-func easyjson9b8f5552Encode20262PinPalsGatewayDto3(out *jwriter.Writer, in CreateChatHTTPRequest) {
+func easyjson9b8f5552Encode20262PinPalsGatewayDto4(out *jwriter.Writer, in CreateChatHTTPRequest) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -442,27 +520,27 @@ func easyjson9b8f5552Encode20262PinPalsGatewayDto3(out *jwriter.Writer, in Creat
 // MarshalJSON supports json.Marshaler interface
 func (v CreateChatHTTPRequest) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjson9b8f5552Encode20262PinPalsGatewayDto3(&w, v)
+	easyjson9b8f5552Encode20262PinPalsGatewayDto4(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v CreateChatHTTPRequest) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjson9b8f5552Encode20262PinPalsGatewayDto3(w, v)
+	easyjson9b8f5552Encode20262PinPalsGatewayDto4(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *CreateChatHTTPRequest) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjson9b8f5552Decode20262PinPalsGatewayDto3(&r, v)
+	easyjson9b8f5552Decode20262PinPalsGatewayDto4(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *CreateChatHTTPRequest) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjson9b8f5552Decode20262PinPalsGatewayDto3(l, v)
+	easyjson9b8f5552Decode20262PinPalsGatewayDto4(l, v)
 }
-func easyjson9b8f5552Decode20262PinPalsGatewayDto4(in *jlexer.Lexer, out *ChatHTTP) {
+func easyjson9b8f5552Decode20262PinPalsGatewayDto5(in *jlexer.Lexer, out *ChatHTTP) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -476,6 +554,18 @@ func easyjson9b8f5552Decode20262PinPalsGatewayDto4(in *jlexer.Lexer, out *ChatHT
 		key := in.UnsafeFieldName(false)
 		in.WantColon()
 		switch key {
+		case "unread_count":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.UnreadCount = int64(in.Int64())
+			}
+		case "last_read_message_id":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.LastReadMessageID = int32(in.Int32())
+			}
 		case "chat_id":
 			if in.IsNull() {
 				in.Skip()
@@ -538,13 +628,23 @@ func easyjson9b8f5552Decode20262PinPalsGatewayDto4(in *jlexer.Lexer, out *ChatHT
 		in.Consumed()
 	}
 }
-func easyjson9b8f5552Encode20262PinPalsGatewayDto4(out *jwriter.Writer, in ChatHTTP) {
+func easyjson9b8f5552Encode20262PinPalsGatewayDto5(out *jwriter.Writer, in ChatHTTP) {
 	out.RawByte('{')
 	first := true
 	_ = first
 	{
-		const prefix string = ",\"chat_id\":"
+		const prefix string = ",\"unread_count\":"
 		out.RawString(prefix[1:])
+		out.Int64(int64(in.UnreadCount))
+	}
+	{
+		const prefix string = ",\"last_read_message_id\":"
+		out.RawString(prefix)
+		out.Int32(int32(in.LastReadMessageID))
+	}
+	{
+		const prefix string = ",\"chat_id\":"
+		out.RawString(prefix)
 		out.Int(int(in.ID))
 	}
 	{
@@ -578,23 +678,23 @@ func easyjson9b8f5552Encode20262PinPalsGatewayDto4(out *jwriter.Writer, in ChatH
 // MarshalJSON supports json.Marshaler interface
 func (v ChatHTTP) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjson9b8f5552Encode20262PinPalsGatewayDto4(&w, v)
+	easyjson9b8f5552Encode20262PinPalsGatewayDto5(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v ChatHTTP) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjson9b8f5552Encode20262PinPalsGatewayDto4(w, v)
+	easyjson9b8f5552Encode20262PinPalsGatewayDto5(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *ChatHTTP) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjson9b8f5552Decode20262PinPalsGatewayDto4(&r, v)
+	easyjson9b8f5552Decode20262PinPalsGatewayDto5(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *ChatHTTP) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjson9b8f5552Decode20262PinPalsGatewayDto4(l, v)
+	easyjson9b8f5552Decode20262PinPalsGatewayDto5(l, v)
 }

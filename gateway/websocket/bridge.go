@@ -79,7 +79,7 @@ func writeEvents(ctx context.Context, connection *websocket.Conn, stream chatv1.
 			return
 		case event := <-events:
 			_ = connection.SetWriteDeadline(time.Now().Add(websocketWriteWait))
-			if err := connection.WriteJSON(websocketEventToHTTP(event)); err != nil {
+			if err := connection.WriteJSON(EventToHTTP(event)); err != nil {
 				select {
 				case writeErrors <- err:
 				default:

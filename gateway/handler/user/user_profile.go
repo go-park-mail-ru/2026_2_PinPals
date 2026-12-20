@@ -60,12 +60,15 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		values, files, parsed := handler.ReadMultipart(w, r,
-			map[string]bool{"name": true, "user_tag": true, "description": true, "clear_description": true, "remove_avatar": true},
+			map[string]bool{"name": true, "user_tag": true, "description": true, "clear_description": true, "birth_date": true, "remove_avatar": true},
 			map[string]bool{"avatar": true}, "")
 		if !parsed {
 			return
 		}
 		defer handler.MultipartDone(r)
+		if v, exists := values["birth_date"]; exists {
+			input.BirthDate = json.RawMessage(handler.StrconvQuote(v))
+		}
 		if value, exists := values["name"]; exists {
 			input.Name = handler.StringPointer(strings.TrimSpace(value))
 		}
@@ -122,6 +125,18 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 		ClearDescription: input.ClearDescription || nullDescription,
 		RemoveAvatar:     input.RemoveAvatar,
 		AvatarData:       avatarData,
+	}
+	if input.BirthDate != nil {
+		var value string
+		if json.Unmarshal(input.BirthDate, &value) != nil {
+			handler.WriteError(w, 400, "некорректная дата рождения")
+			return
+		}
+		request.BirthDate, err = handler.ParseBirthDate(value)
+		if err != nil {
+			handler.WriteError(w, 400, "некорректная дата рождения")
+			return
+		}
 	}
 	response, ok := handler.CallRPC(h.rpc, w, r, request, func(ctx context.Context, value *userv1.UpdateMeRequest) (*userv1.UserProfileResponse, error) {
 		return h.client.UpdateMe(ctx, value)

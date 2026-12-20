@@ -51,27 +51,30 @@ type ShareView struct {
 }
 
 type Comment struct {
-	ID         int64
-	PinID      int64
-	AuthorID   int
-	AuthorName string
-	AuthorTag  string
-	Body       string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	ParentID        *int64
+	AuthorAvatarURL *string
+	ID              int64
+	PinID           int64
+	AuthorID        int
+	AuthorName      string
+	AuthorTag       string
+	Body            string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 type Notification struct {
-	ID           int64
-	Type         string
-	ResourceType *string
-	ResourceID   *int64
-	CommentID    *int64
-	ActorID      *int
-	ActorName    *string
-	ActorTag     *string
-	CreatedAt    time.Time
-	ReadAt       *time.Time
+	ActorAvatarURL *string
+	ID             int64
+	Type           string
+	ResourceType   *string
+	ResourceID     *int64
+	CommentID      *int64
+	ActorID        *int
+	ActorName      *string
+	ActorTag       *string
+	CreatedAt      time.Time
+	ReadAt         *time.Time
 }
 
 func ValidateComment(body string) error {

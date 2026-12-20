@@ -218,8 +218,8 @@ def verify():
         assert owner.call("GET", notifications + "/unread-count", 200)["count"] == before - 1
     owner.call("PATCH", notifications + "/read-all", 204)
     assert owner.call("GET", notifications + "/unread-count", 200)["count"] == 0
-    owner.call("DELETE", first_location, 404)
-    visitor.call("DELETE", first_location, 204)
+    owner.call("DELETE", first_location, 204)
+    visitor.call("DELETE", first_location, 404)
     assert len(anonymous.call("GET", comments, 200)["items"]) == 1
 
     chat = owner.call("POST", PFX + "/chats", 201, {"user_id": visitor_id})

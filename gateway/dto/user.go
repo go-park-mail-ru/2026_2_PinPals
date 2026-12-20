@@ -13,6 +13,7 @@ import (
 //
 //easyjson:skip
 type UserUpdateHTTPRequest struct {
+	BirthDate        json.RawMessage `json:"birth_date,omitempty"`
 	Name             *string         `json:"name,omitempty"`
 	UserTag          *string         `json:"user_tag,omitempty"`
 	Description      json.RawMessage `json:"description,omitempty"`

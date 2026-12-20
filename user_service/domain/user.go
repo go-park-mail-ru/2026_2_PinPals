@@ -17,6 +17,7 @@ type User struct {
 }
 
 type UpdateProfileInput struct {
+	BirthDate      *time.Time
 	Name           *string
 	UserTag        *string
 	Description    *string

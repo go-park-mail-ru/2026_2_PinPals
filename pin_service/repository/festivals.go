@@ -22,8 +22,6 @@ FROM "user" LEFT JOIN festival_result ON user_id=author_id WHERE user_id=$1 AND 
 	return
 }
 
-const festivalFields = "id,name,description,created_at,ends_at,closed_at"
-
 func scanFestival(row pgx.Row) (v d.Festival, err error) {
 	err = row.Scan(&v.ID, &v.Name, &v.Description, &v.CreatedAt, &v.EndsAt, &v.ClosedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -33,7 +31,7 @@ func scanFestival(row pgx.Row) (v d.Festival, err error) {
 }
 
 func (r *Repository) CreateFestival(ctx context.Context, uid int, v d.Festival) (d.Festival, error) {
-	return scanFestival(r.pool.QueryRow(ctx, `INSERT INTO festival(admin_id,name,description,ends_at) VALUES($1,$2,$3,$4) RETURNING `+festivalFields, uid, v.Name, v.Description, v.EndsAt))
+	return scanFestival(r.pool.QueryRow(ctx, `INSERT INTO festival(admin_id,name,description,ends_at) VALUES($1,$2,$3,$4) RETURNING id,name,description,created_at,ends_at,closed_at`, uid, v.Name, v.Description, v.EndsAt))
 }
 
 func (r *Repository) SettleDue(ctx context.Context) error {
@@ -45,11 +43,11 @@ func (r *Repository) Festival(ctx context.Context, id int32, force bool) (d.Fest
 	if _, err := r.pool.Exec(ctx, `SELECT settle_festival($1,$2)`, id, force); err != nil {
 		return d.Festival{}, err
 	}
-	return scanFestival(r.pool.QueryRow(ctx, "SELECT "+festivalFields+" FROM festival WHERE id=$1", id))
+	return scanFestival(r.pool.QueryRow(ctx, "SELECT id,name,description,created_at,ends_at,closed_at FROM festival WHERE id=$1", id))
 }
 
 func (r *Repository) Festivals(ctx context.Context, q d.FestivalPage) ([]d.Festival, error) {
-	rows, err := r.pool.Query(ctx, "SELECT "+festivalFields+` FROM festival WHERE $1='' OR ($1='closed')=(closed_at IS NOT NULL) ORDER BY id DESC LIMIT $2 OFFSET $3`, q.Sort, q.Limit, q.Offset)
+	rows, err := r.pool.Query(ctx, `SELECT id,name,description,created_at,ends_at,closed_at FROM festival WHERE $1='' OR ($1='closed')=(closed_at IS NOT NULL) ORDER BY id DESC LIMIT $2 OFFSET $3`, q.Sort, q.Limit, q.Offset)
 	if err != nil {
 		return nil, err
 	}

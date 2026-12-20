@@ -8,7 +8,6 @@ import (
 	"2026_2_PinPals/gateway/dto"
 	"2026_2_PinPals/gateway/handler"
 	authv1 "2026_2_PinPals/gen/auth/v1"
-	date "2026_2_PinPals/gen/google/type/date"
 	"2026_2_PinPals/pkg/middleware"
 
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -59,7 +58,7 @@ func (h *Handler) handleRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	birthDate, err := parseBirthDate(body.BirthDate)
+	birthDate, err := handler.ParseBirthDate(body.BirthDate)
 	if err != nil {
 		handler.WriteError(w, http.StatusBadRequest, "некорректная дата рождения")
 		return
@@ -185,20 +184,4 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 		middleware.ClearAuthCookies(w, h.secureCookies)
 		w.WriteHeader(http.StatusNoContent)
 	}
-}
-
-func parseBirthDate(value string) (*date.Date, error) {
-	parsed, err := time.Parse("2006-01-02", value)
-	if err != nil {
-		parsed, err = time.Parse(time.RFC3339, value)
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	return &date.Date{
-		Year:  int32(parsed.Year()),
-		Month: int32(parsed.Month()),
-		Day:   int32(parsed.Day()),
-	}, nil
 }

@@ -1,13 +1,15 @@
 package grpc
 
 import (
+	"strings"
+	"unicode/utf8"
+
 	userv1 "2026_2_PinPals/gen/user/v1"
 	"2026_2_PinPals/pkg/grpcapi"
 	"2026_2_PinPals/pkg/images"
 	"2026_2_PinPals/user_service/domain"
+
 	"google.golang.org/protobuf/types/known/timestamppb"
-	"strings"
-	"unicode/utf8"
 )
 
 func (s *Server) toUpdateInput(request *userv1.UpdateMeRequest) (domain.UpdateProfileInput, error) {
@@ -46,7 +48,14 @@ func (s *Server) toUpdateInput(request *userv1.UpdateMeRequest) (domain.UpdatePr
 	if request.RemoveAvatar {
 		input.AvatarURLSet = true
 	}
-	if input.Name == nil && input.UserTag == nil && !input.DescriptionSet && !input.AvatarURLSet && len(request.GetAvatarData()) == 0 {
+	if request.BirthDate != nil {
+		v, err := grpcapi.TimeFromDate(request.BirthDate)
+		if err != nil {
+			return input, domain.ErrValidation
+		}
+		input.BirthDate = &v
+	}
+	if input.BirthDate == nil && input.Name == nil && input.UserTag == nil && !input.DescriptionSet && !input.AvatarURLSet && len(request.GetAvatarData()) == 0 {
 		return input, domain.ErrValidation
 	}
 	return input, nil

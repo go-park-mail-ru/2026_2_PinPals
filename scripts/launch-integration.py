@@ -65,6 +65,9 @@ def main():
                       process)
             subprocess.run([sys.executable, "scripts/functional.py"], check=True,
                            env=dict(settings, TEST_ORIGIN=origin))
+            if os.environ.get("PINPALS_REALTIME_TEST") == "1":
+                subprocess.run([sys.executable, "scripts/realtime_test.py"], check=True,
+                               env=dict(settings, TEST_ORIGIN=origin))
         finally:
             for process in reversed(processes):
                 if process.poll() is None:

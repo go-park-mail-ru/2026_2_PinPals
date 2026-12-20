@@ -4,6 +4,7 @@ import (
 	pinv1 "2026_2_PinPals/gen/pin/v1"
 	"2026_2_PinPals/pin_service/domain"
 	"2026_2_PinPals/pkg/images"
+
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -77,7 +78,21 @@ func (s *Server) toProtoDesk(desk domain.Desk, pins []domain.Pin) *pinv1.DeskRes
 func (s *Server) toProtoDeskList(desks []domain.Desk) *pinv1.DeskListResponse {
 	response := &pinv1.DeskListResponse{Desks: make([]*pinv1.DeskResponse, 0, len(desks))}
 	for _, desk := range desks {
-		response.Desks = append(response.Desks, s.toProtoDesk(desk, nil))
+		card := s.toProtoDesk(desk, nil)
+		card.PinsCount = &desk.PinsCount
+		if card.AvatarImgUrl != nil && *card.AvatarImgUrl != "" {
+			card.PreviewImages = append(card.PreviewImages, *card.AvatarImgUrl)
+		}
+		for _, image := range desk.PreviewImages {
+			if len(card.PreviewImages) == 3 {
+				break
+			}
+			url := images.PublicURL(s.baseURL, image)
+			if card.AvatarImgUrl == nil || *card.AvatarImgUrl != url {
+				card.PreviewImages = append(card.PreviewImages, url)
+			}
+		}
+		response.Desks = append(response.Desks, card)
 	}
 	return response
 }

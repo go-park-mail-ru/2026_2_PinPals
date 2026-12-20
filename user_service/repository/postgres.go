@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"2026_2_PinPals/user_service/domain"
@@ -139,48 +138,12 @@ func buildUpdateProfileQuery(
 	userID int,
 	input *domain.UpdateProfileInput,
 ) (string, []any) {
-	args := []any{userID}
-	setClauses := make([]string, 0, 4)
-
-	addSet := func(column string, value any) {
-		args = append(args, value)
-
-		setClauses = append(
-			setClauses,
-			fmt.Sprintf("%s = $%d", column, len(args)),
-		)
-	}
-
-	if input.Name != nil {
-		addSet("name", *input.Name)
-	}
-
-	if input.UserTag != nil {
-		addSet("user_tag", *input.UserTag)
-	}
-
-	if input.DescriptionSet {
-		var description any
-
-		if input.Description != nil {
-			description = *input.Description
-		}
-
-		addSet("description", description)
-	}
-
-	if input.AvatarURLSet {
-		var avatarURL any
-
-		if input.AvatarURL != nil {
-			avatarURL = *input.AvatarURL
-		}
-
-		addSet("avatar_url", avatarURL)
-	}
-
+	args := []any{userID, input.Name, input.UserTag, input.DescriptionSet, input.Description, input.AvatarURLSet, input.AvatarURL, input.BirthDate}
 	query := `UPDATE "user"
-SET ` + strings.Join(setClauses, ", ") + `,
+SET name = COALESCE($2,name), user_tag = COALESCE($3,user_tag),
+    description = CASE WHEN $4 THEN $5 ELSE description END,
+    avatar_url = CASE WHEN $6 THEN $7 ELSE avatar_url END,
+    birth_date = COALESCE($8,birth_date),
     updated_at = now()
 WHERE user_id = $1
   AND deleted_at IS NULL

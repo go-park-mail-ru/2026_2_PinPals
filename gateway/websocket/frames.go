@@ -41,7 +41,7 @@ func decodeWebSocketPayload(payload []byte) *chatv1.ChatClientFrame {
 	return &chatv1.ChatClientFrame{Frame: &chatv1.ChatClientFrame_Message{Message: &chatv1.ChatMessageFrame{Body: input.Body, RelatedTo: input.RelatedTo}}}
 }
 
-func websocketEventToHTTP(value *chatv1.ChatServerFrame) any {
+func EventToHTTP(value *chatv1.ChatServerFrame) any {
 	if value == nil {
 		return websocketErrorEvent{Type: "error", Error: "не удалось обработать событие"}
 	}

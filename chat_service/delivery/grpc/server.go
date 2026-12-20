@@ -21,6 +21,7 @@ import (
 const streamBufferSize = 32
 
 type Server struct {
+	Events grpcmiddleware.EventSource
 	chatv1.UnimplementedChatServiceServer
 
 	service *usecase.Service
@@ -361,4 +362,34 @@ func (h *streamHub) CloseAll() {
 	for _, subscriber := range subscribers {
 		subscriber.cancel()
 	}
+}
+
+func (s *Server) MarkRead(ctx context.Context, q *chatv1.MarkReadRequest) (*emptypb.Empty, error) {
+	uid, err := grpcmiddleware.UserID(ctx, s.tokens, false, true)
+	if err != nil {
+		return nil, err
+	}
+	if q.LastReadMessageId != nil && q.GetLastReadMessageId() < 1 {
+		return nil, chatError(domain.ErrValidation, "")
+	}
+	if err = s.service.MarkRead(ctx, uid, int(q.GetChatId()), int(q.GetLastReadMessageId())); err != nil {
+		return nil, chatError(err, "не удалось отметить сообщения")
+	}
+	return &emptypb.Empty{}, nil
+}
+
+func (s *Server) Watch(_ *emptypb.Empty, stream chatv1.ChatService_WatchServer) error {
+	return grpcmiddleware.Watch(stream, s.tokens, s.Events, func(ctx context.Context, uid int, id int64) (*chatv1.ChatServerFrame, error) {
+		m, err := s.service.Event(ctx, uid, id)
+		if err != nil {
+			return nil, chatError(err, "не удалось получить событие")
+		}
+		if m == nil {
+			return nil, nil
+		}
+		if m.DeletedAt != nil {
+			return toProtoDeletedEvent(m.ChatID, m.ID), nil
+		}
+		return toProtoMessageEvent(*m), nil
+	})
 }

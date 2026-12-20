@@ -16,3 +16,9 @@ go.work.sum
 bin/
 tmp/
 coverage
+
+# Local volume identity
+docker-compose.override.yaml
+__pycache__/
+
+*.dump

@@ -14,6 +14,8 @@ service ChatService {
   rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse);
   rpc SendMessage(SendMessageRequest) returns (MessageResponse);
   rpc DeleteMessage(DeleteMessageRequest) returns (google.protobuf.Empty);
+  rpc MarkRead(MarkReadRequest) returns (google.protobuf.Empty);
+  rpc Watch(google.protobuf.Empty) returns (stream ChatServerFrame);
   rpc Connect(stream ChatClientFrame) returns (stream ChatServerFrame);
 }
 
@@ -55,7 +57,11 @@ message ParticipantResponse {
   optional string avatar_url = 4;
 }
 
+message MarkReadRequest { int32 chat_id = 1; optional int32 last_read_message_id = 2; }
+
 message ChatResponse {
+  int64 unread_count = 7;
+  int32 last_read_message_id = 8;
   int32 chat_id = 1;
   string name = 2;
   ParticipantResponse participant = 3;

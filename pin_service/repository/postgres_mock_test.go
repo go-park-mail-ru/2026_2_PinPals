@@ -289,7 +289,7 @@ func TestRepositoryDeskQueries(t *testing.T) {
 
 	t.Run("list own and public desks", func(t *testing.T) {
 		repo, mock := newMockRepository(t)
-		mock.ExpectQuery(queryListOwnDesks).WithArgs(7).WillReturnRows(deskRows(21, 7, "Own", 2))
+		mock.ExpectQuery(queryListOwnDesks).WithArgs(7).WillReturnRows(cardRows(21, 7, "Own", 2))
 		own, err := repo.ListOwn(context.Background(), 7)
 		if err != nil || len(own) != 1 || own[0].Name != "Own" {
 			t.Fatalf("ListOwn() = %#v, %v", own, err)
@@ -297,7 +297,7 @@ func TestRepositoryDeskQueries(t *testing.T) {
 		if _, err := repo.ListPublic(context.Background(), 7, 0, 0); !errors.Is(err, domain.ErrValidation) {
 			t.Fatalf("invalid ListPublic limit error = %v", err)
 		}
-		mock.ExpectQuery(queryListPublicDesks).WithArgs(7, 12, 5).WillReturnRows(deskRows(22, 7, "Public", 0))
+		mock.ExpectQuery(queryListPublicDesks).WithArgs(7, 12, 5).WillReturnRows(cardRows(22, 7, "Public", 0))
 		public, err := repo.ListPublic(context.Background(), 7, 12, 5)
 		if err != nil || len(public) != 1 || public[0].EntryStatus != domain.EntryStatusPublic {
 			t.Fatalf("ListPublic() = %#v, %v", public, err)
@@ -319,7 +319,7 @@ func TestRepositoryDeskQueries(t *testing.T) {
 	t.Run("search desks applies visitor visibility", func(t *testing.T) {
 		repo, mock := newMockRepository(t)
 		mock.ExpectQuery(querySearchDesks).WithArgs("art", 20, 0, 12).
-			WillReturnRows(deskRows(23, 7, "Art desk", domain.EntryStatusSubscribers))
+			WillReturnRows(cardRows(23, 7, "Art desk", domain.EntryStatusSubscribers))
 		desks, err := repo.SearchDesks(context.Background(), "art", 20, 0, 12)
 		if err != nil || len(desks) != 1 || desks[0].EntryStatus != domain.EntryStatusSubscribers {
 			t.Fatalf("SearchDesks() = %#v, %v", desks, err)
@@ -482,4 +482,9 @@ func TestRepositoryDeskQueries(t *testing.T) {
 		}
 		assertMockExpectations(t, mock)
 	})
+}
+
+func cardRows(deskID, creatorID int, name string, status int16) *pgxmock.Rows {
+	return pgxmock.NewRows([]string{"desk_id", "creator_id", "name", "description", "avatar_img_url", "entry_status", "created_at", "updated_at", "deleted_at", "pins_count", "preview_images"}).
+		AddRow(deskID, creatorID, name, nil, nil, status, testDeskCreatedAt, testDeskCreatedAt, nil, int64(0), []string{})
 }

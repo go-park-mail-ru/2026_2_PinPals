@@ -15,6 +15,7 @@ service SocialService {
   rpc UpdateComment(UpdateCommentRequest) returns (UpdateCommentResponse);
   rpc DeleteComment(DeleteCommentRequest) returns (DeleteCommentResponse);
   rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
+  rpc Watch(UnreadCountRequest) returns (stream Notification);
   rpc UnreadCount(UnreadCountRequest) returns (UnreadCountResponse);
   rpc MarkNotificationRead(MarkNotificationReadRequest) returns (MarkNotificationReadResponse);
   rpc MarkAllNotificationsRead(MarkAllNotificationsReadRequest) returns (MarkAllNotificationsReadResponse);
@@ -30,6 +31,8 @@ message Share {
 }
 
 message Comment {
+  optional int64 parent_id = 9;
+  optional string author_avatar_url = 10;
   int64 id = 1;
   int32 pin_id = 2;
   int32 author_id = 3;
@@ -41,6 +44,7 @@ message Comment {
 }
 
 message Notification {
+  optional string actor_avatar_url = 11;
   int64 id = 1;
   string type = 2;
   optional string resource_type = 3;
@@ -104,11 +108,13 @@ message ListCommentsRequest {
 }
 
 message ListCommentsResponse {
+  int64 total_count = 3;
   repeated Comment items = 1;
   optional int64 next_before_id = 2;
 }
 
 message CreateCommentRequest {
+  optional int64 parent_id = 3;
   int32 pin_id = 1;
   string body = 2;
 }

@@ -9,37 +9,17 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const entryColumns = `p.pin_id,p.author_id,p.name,p.image_url,p.submitted_at,p.likes,p.votes,
- EXISTS(SELECT FROM festival_vote v WHERE v.festival_id=$1 AND v.pin_id=p.pin_id AND v.voter_id=$2),
- p.author,p.avatar_url`
-
 func (r *Repository) FestivalPins(ctx context.Context, q d.FestivalPage, uid int) ([]d.FestivalPin, error) {
-	order := "p.submitted_at DESC,p.pin_id DESC"
-	switch q.Sort {
-	case "likes":
-		order = "p.likes DESC," + order
-	case "votes":
-		order = "p.votes DESC," + order
-	case "oldest":
-		order = "p.submitted_at,p.pin_id"
-	}
-	// Compute only the sort keys before pagination. Repeat the order after
-	// fetching the full rows because a join need not preserve the page order.
-	rows, err := r.pool.Query(ctx, `WITH page AS MATERIALIZED (
-    SELECT p.pin_id
-    FROM festival_pins p
-    WHERE p.festival_id = $1
-    ORDER BY `+order+`
-    LIMIT $3 OFFSET $4
-)
-SELECT `+entryColumns+`
-FROM page s
-CROSS JOIN LATERAL (
-    SELECT * FROM festival_pins
-    WHERE festival_id = $1 AND pin_id = s.pin_id
-    LIMIT 1
-) p
-ORDER BY `+order, q.ID, uid, q.Limit, q.Offset)
+	rows, err := r.pool.Query(ctx, `
+SELECT p.pin_id,p.author_id,p.name,p.image_url,p.submitted_at,p.likes,p.votes,
+ EXISTS(SELECT FROM festival_vote v WHERE v.festival_id=$1 AND v.pin_id=p.pin_id AND v.voter_id=$2),
+ p.author,p.avatar_url
+FROM festival_pins p WHERE p.festival_id=$1
+ORDER BY CASE $5::text WHEN 'likes' THEN p.likes WHEN 'votes' THEN p.votes END DESC,
+         CASE WHEN $5='oldest' THEN p.submitted_at END ASC,
+         CASE WHEN $5='oldest' THEN p.pin_id END ASC,
+         p.submitted_at DESC,p.pin_id DESC
+LIMIT $3 OFFSET $4`, q.ID, uid, q.Limit, q.Offset, q.Sort)
 	if err != nil {
 		return nil, err
 	}

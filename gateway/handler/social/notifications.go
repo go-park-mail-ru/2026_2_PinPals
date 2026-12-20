@@ -1,9 +1,11 @@
 package social
 
 import (
+	"context"
 	"net/http"
 
 	dto "2026_2_PinPals/gateway/dto/social"
+	ws "2026_2_PinPals/gateway/websocket"
 	pb "2026_2_PinPals/gen/social/v1"
 	"2026_2_PinPals/pkg/httpx"
 )
@@ -42,5 +44,15 @@ func (h *Handler) markRead(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) markAllRead(w http.ResponseWriter, r *http.Request) {
 	if _, ok := call(h, w, r, &pb.MarkAllNotificationsReadRequest{}, h.client.MarkAllNotificationsRead); ok {
 		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (h *Handler) Watch(origin func(*http.Request) bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ws.Watch(w, r, h.rpc, origin, func(ctx context.Context) (pb.SocialService_WatchClient, error) {
+			return h.client.Watch(ctx, &pb.UnreadCountRequest{})
+		}, func(n *pb.Notification) any {
+			return dto.NotificationEvent{Type: "notification", Notification: dto.NotificationToHTTP(n)}
+		})
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 
 	userv1 "2026_2_PinPals/gen/user/v1"
+	"2026_2_PinPals/pkg/birthdate"
 	"2026_2_PinPals/pkg/grpcapi"
 	"2026_2_PinPals/pkg/grpcmiddleware"
 	"2026_2_PinPals/pkg/images"
@@ -263,6 +264,9 @@ func (s *Server) changeSubscription(ctx context.Context, targetID int, subscribe
 }
 
 func userError(err error, fallback string) error {
+	if errors.Is(err, birthdate.ErrFuture) || errors.Is(err, birthdate.ErrTooOld) {
+		return grpcapi.NewValidationError(codes.InvalidArgument, "ошибка_валидации", map[string]string{"birth_date": err.Error()})
+	}
 	switch {
 	case errors.Is(err, domain.ErrValidation):
 		return status.Error(codes.InvalidArgument, fallback)
