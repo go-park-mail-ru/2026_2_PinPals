@@ -27,7 +27,7 @@ func TestRegisterGRPC(t *testing.T) {
 	grpcServer := grpc.NewServer()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
-	RegisterGRPC(cfg, logger, &pgxpool.Pool{}, grpcServer)
+	t.Cleanup(RegisterGRPC(cfg, logger, &pgxpool.Pool{}, grpcServer))
 
 	if _, ok := grpcServer.GetServiceInfo()["pin.v1.PinService"]; !ok {
 		t.Fatal("PinService was not registered")

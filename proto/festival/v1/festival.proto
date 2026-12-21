@@ -1,0 +1,42 @@
+syntax="proto3";
+package festival.v1;
+option go_package="2026_2_PinPals/gen/festival/v1;festivalv1";
+import "google/protobuf/timestamp.proto";
+service FestivalService {
+ rpc Create(CreateRequest) returns (Festival);
+ rpc Close(IdRequest) returns (Festival);
+ rpc List(ListRequest) returns (ListResponse);
+ rpc Get(IdRequest) returns (Details);
+ rpc Pins(PageRequest) returns (PinsResponse);
+ rpc Leaderboard(PageRequest) returns (BoardResponse);
+ rpc Submit(EntryRequest) returns (Quota);
+ rpc Vote(VoteRequest) returns (Ack);
+ rpc Remaining(IdRequest) returns (Quota);
+ rpc Me(MeRequest) returns (Profile);
+ rpc PinFestivals(PinFestivalsRequest) returns (PinFestivalsResponse);
+}
+message MeRequest {}
+message Ack {}
+message IdRequest { int32 id=1; }
+message CreateRequest {string name=1; string description=2; google.protobuf.Timestamp ends_at=3;}
+message ListRequest {string status=1; int32 limit=2; int32 offset=3;}
+message PageRequest {int32 id=1; string sort=2; int32 limit=3; int32 offset=4;}
+message EntryRequest {int32 id=1; int32 pin_id=2;}
+message VoteRequest {int32 id=1; int32 pin_id=2; bool active=3;}
+message Festival {int32 id=1; string name=2; string description=3; google.protobuf.Timestamp created_at=4; google.protobuf.Timestamp ends_at=5; google.protobuf.Timestamp closed_at=6;}
+message Profile {bool is_admin=1; int64 coins=2; int64 wins=3;}
+message Quota {int32 remaining=1; google.protobuf.Timestamp eligible_at=2; bool can_submit=3; string status=4; int64 place=5; int64 reward=6;}
+message Pin {int32 pin_id=1; int32 author_id=2; string name=3; string image_url=4; google.protobuf.Timestamp published_at=5; int64 likes=6; int64 votes=7; bool voted=8; string author=9; string avatar_url=10;}
+message Rank {int64 place=1; int32 author_id=2; string author=3; string avatar_url=4; int64 votes=5; int64 wins=6; int64 reward=7; Pin best_pin=8;}
+message ListResponse {repeated Festival festivals=1;}
+message PinsResponse {repeated Pin pins=1;}
+message BoardResponse {repeated Rank leaderboard=1;}
+message Details {Festival festival=1; string notice=2; repeated Rank leaderboard=3; Quota participation=4;}
+message PinFestivalsRequest {
+  int32 pin_id = 1;
+  optional int32 festival_id = 2;
+}
+message PinFestivalsResponse {
+  repeated int32 active_ids = 1;
+  repeated int32 closed_ids = 2;
+}

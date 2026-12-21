@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"2026_2_PinPals/user_service/domain"
@@ -139,48 +138,12 @@ func buildUpdateProfileQuery(
 	userID int,
 	input *domain.UpdateProfileInput,
 ) (string, []any) {
-	args := []any{userID}
-	setClauses := make([]string, 0, 4)
-
-	addSet := func(column string, value any) {
-		args = append(args, value)
-
-		setClauses = append(
-			setClauses,
-			fmt.Sprintf("%s = $%d", column, len(args)),
-		)
-	}
-
-	if input.Name != nil {
-		addSet("name", *input.Name)
-	}
-
-	if input.UserTag != nil {
-		addSet("user_tag", *input.UserTag)
-	}
-
-	if input.DescriptionSet {
-		var description any
-
-		if input.Description != nil {
-			description = *input.Description
-		}
-
-		addSet("description", description)
-	}
-
-	if input.AvatarURLSet {
-		var avatarURL any
-
-		if input.AvatarURL != nil {
-			avatarURL = *input.AvatarURL
-		}
-
-		addSet("avatar_url", avatarURL)
-	}
-
+	args := []any{userID, input.Name, input.UserTag, input.DescriptionSet, input.Description, input.AvatarURLSet, input.AvatarURL, input.BirthDate}
 	query := `UPDATE "user"
-SET ` + strings.Join(setClauses, ", ") + `,
+SET name = COALESCE($2,name), user_tag = COALESCE($3,user_tag),
+    description = CASE WHEN $4 THEN $5 ELSE description END,
+    avatar_url = CASE WHEN $6 THEN $7 ELSE avatar_url END,
+    birth_date = COALESCE($8,birth_date),
     updated_at = now()
 WHERE user_id = $1
   AND deleted_at IS NULL
@@ -376,4 +339,25 @@ func (r *Repository) GetPublicProfile(
 	}
 
 	return user, nil
+}
+
+const queryListSubscriptions = `
+ SELECT u.user_id, u.user_tag, u.avatar_url
+ FROM subscription s
+ JOIN "user" u ON u.user_id = s.subscribee_id
+ WHERE s.subscriber_id = $1 AND u.deleted_at IS NULL
+ ORDER BY s.subscription_id DESC
+ LIMIT $2 OFFSET $3
+`
+
+func (r *Repository) ListSubscriptions(ctx context.Context, subscriberID, limit, offset int) ([]domain.User, error) {
+	rows, err := r.pool.Query(ctx, queryListSubscriptions, subscriberID, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.User, error) {
+		var u domain.User
+		err := row.Scan(&u.ID, &u.UserTag, &u.AvatarURL)
+		return u, err
+	})
 }

@@ -28,8 +28,8 @@ const queryListOwnDesks = `
 	SELECT
 		desk_id, creator_id, name, description,
 		avatar_img_url, entry_status,
-		created_at, updated_at, deleted_at
-	FROM desk
+		created_at, updated_at, deleted_at,pins_count,preview_images
+	FROM desk_cards
 	WHERE creator_id = $1
 	  AND deleted_at IS NULL
 	ORDER BY created_at DESC, desk_id DESC
@@ -39,8 +39,8 @@ const queryListPublicDesks = `
 	SELECT
 		d.desk_id, d.creator_id, d.name, d.description,
 		d.avatar_img_url, d.entry_status,
-		d.created_at, d.updated_at, d.deleted_at
-	FROM desk AS d
+		d.created_at, d.updated_at, d.deleted_at,pins_count,preview_images
+	FROM desk_cards AS d
 	WHERE d.creator_id = $1
 	  AND d.deleted_at IS NULL
 	  AND (
@@ -171,9 +171,12 @@ const querySearchDesks = `
 	SELECT
 		d.desk_id, d.creator_id, d.name, d.description,
 		d.avatar_img_url, d.entry_status,
-		d.created_at, d.updated_at, d.deleted_at
-	FROM desk AS d
-	WHERE d.name_tsv @@ websearch_to_tsquery('russian', $1)
+		d.created_at, d.updated_at, d.deleted_at,pins_count,preview_images
+	FROM desk_cards AS d
+	WHERE (
+        d.name_tsv @@ websearch_to_tsquery('russian', $1)
+        OR ($1 ~ '^[[:alnum:]]+$' AND d.name ILIKE '%' || $1 || '%')
+    )
 	  AND d.deleted_at IS NULL
 	  AND (
 	      d.entry_status = 0
@@ -302,7 +305,8 @@ func collectDesks(rows pgx.Rows) ([]domain.Desk, error) {
 	desks := make([]domain.Desk, 0)
 
 	for rows.Next() {
-		desk, err := scanDesk(rows)
+		var desk domain.Desk
+		err := rows.Scan(&desk.ID, &desk.CreatorID, &desk.Name, &desk.Description, &desk.AvatarImgURL, &desk.EntryStatus, &desk.CreatedAt, &desk.UpdatedAt, &desk.DeletedAt, &desk.PinsCount, &desk.PreviewImages)
 		if err != nil {
 			return nil, err
 		}

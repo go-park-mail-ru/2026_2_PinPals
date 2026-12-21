@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"2026_2_PinPals/auth_service/domain"
+	"2026_2_PinPals/pkg/birthdate"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -87,19 +88,8 @@ func validateRegisterInput(input domain.RegisterInput, now time.Time) error {
 
 	if input.BirthDate.IsZero() {
 		fields["birth_date"] = domain.ValidationRequired
-	} else {
-		birthDate := input.BirthDate.UTC()
-		currentTime := now.UTC()
-
-		if birthDate.After(currentTime) {
-			fields["birth_date"] = domain.ValidationFutureDate
-		} else {
-			age := calculateAge(birthDate, currentTime)
-
-			if age < 13 {
-				fields["birth_date"] = domain.ValidationUnderage
-			}
-		}
+	} else if err := birthdate.Validate(input.BirthDate, now); err != nil {
+		fields["birth_date"] = err.Error()
 	}
 
 	if input.Password == "" {
@@ -118,30 +108,6 @@ func validateRegisterInput(input domain.RegisterInput, now time.Time) error {
 	}
 
 	return nil
-}
-
-func calculateAge(birthDate, today time.Time) int {
-	birthDate = birthDate.UTC()
-	today = today.UTC()
-
-	age := today.Year() - birthDate.Year()
-
-	birthdayThisYear := time.Date(
-		today.Year(),
-		birthDate.Month(),
-		birthDate.Day(),
-		0,
-		0,
-		0,
-		0,
-		time.UTC,
-	)
-
-	if today.Before(birthdayThisYear) {
-		age--
-	}
-
-	return age
 }
 
 func hasLetter(s string) bool {

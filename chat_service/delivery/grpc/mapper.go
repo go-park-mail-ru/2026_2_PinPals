@@ -4,6 +4,7 @@ import (
 	"2026_2_PinPals/chat_service/domain"
 	chatv1 "2026_2_PinPals/gen/chat/v1"
 	"2026_2_PinPals/pkg/images"
+
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -18,7 +19,7 @@ func (s *Server) toProtoChat(chat domain.Chat) *chatv1.ChatResponse {
 		participant.AvatarUrl = &avatarURL
 	}
 	response := &chatv1.ChatResponse{
-		ChatId:      int32(chat.ID),
+		ChatId: int32(chat.ID), UnreadCount: chat.UnreadCount, LastReadMessageId: int32(chat.LastReadMessageID),
 		Name:        chat.Name,
 		Participant: participant,
 		CreatedAt:   timestamppb.New(chat.CreatedAt),

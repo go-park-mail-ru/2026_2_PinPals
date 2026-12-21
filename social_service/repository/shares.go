@@ -17,21 +17,19 @@ type Postgres struct{ pool *pgxpool.Pool }
 func NewPostgres(pool *pgxpool.Pool) *Postgres { return &Postgres{pool: pool} }
 
 func (p *Postgres) CreateShare(ctx context.Context, ownerID int, kind string, resourceID int64, token string, expiresAt *time.Time) (*domain.Share, error) {
-	var resourceQuery string
-	switch kind {
-	case "pin":
-		resourceQuery = `SELECT p.pin_id FROM pin p JOIN "user" u ON u.user_id=p.creator_id
-WHERE p.pin_id=$2 AND p.deleted_at IS NULL AND u.deleted_at IS NULL`
-	case "desk":
-		resourceQuery = `SELECT d.desk_id FROM desk d JOIN "user" u ON u.user_id=d.creator_id
-WHERE d.desk_id=$2 AND d.deleted_at IS NULL AND d.entry_status=0 AND u.deleted_at IS NULL`
-	default:
+	if kind != "pin" && kind != "desk" {
 		return nil, domain.ErrInvalidShare
 	}
 	hash := sha256.Sum256([]byte(token))
 	share := &domain.Share{OwnerID: ownerID, ResourceType: kind, ResourceID: resourceID, Token: token, ExpiresAt: expiresAt}
 	err := p.pool.QueryRow(ctx, `INSERT INTO social_share(owner_id,resource_type,resource_id,token_hash,expires_at)
-SELECT $1,$3,resource.id,$4,$5 FROM (`+resourceQuery+`) AS resource(id)
+SELECT $1,$3,resource.id,$4,$5 FROM (
+ SELECT p.pin_id FROM pin p JOIN "user" u ON u.user_id=p.creator_id
+ WHERE $3='pin' AND p.pin_id=$2 AND p.deleted_at IS NULL AND u.deleted_at IS NULL
+ UNION ALL
+ SELECT d.desk_id FROM desk d JOIN "user" u ON u.user_id=d.creator_id
+ WHERE $3='desk' AND d.desk_id=$2 AND d.deleted_at IS NULL AND d.entry_status=0 AND u.deleted_at IS NULL
+) AS resource(id)
 WHERE EXISTS (SELECT 1 FROM "user" WHERE user_id=$1 AND deleted_at IS NULL)
 RETURNING share_id,created_at`, ownerID, resourceID, kind, hash[:], expiresAt).Scan(&share.ID, &share.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {

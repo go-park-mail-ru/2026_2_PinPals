@@ -310,3 +310,4 @@ func TestGetPinNotFound(t *testing.T) {
 		)
 	}
 }
+func (f *fakePinRepository) IsAdmin(context.Context, int) (bool, error) { return false, nil }

@@ -38,6 +38,10 @@ func (h *Handler) ServeChats(w http.ResponseWriter, r *http.Request, parts []str
 		handler.WriteError(w, http.StatusBadRequest, "некорректный ID чата")
 		return
 	}
+	if len(parts) == 5 && parts[4] == "read" {
+		h.markRead(w, r, chatID)
+		return
+	}
 	if len(parts) == 5 && parts[4] == "ws" {
 		if r.Method != http.MethodGet {
 			handler.MethodNotAllowed(w)

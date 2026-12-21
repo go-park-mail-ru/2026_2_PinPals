@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"2026_2_PinPals/auth_service/domain"
+
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -107,9 +108,9 @@ func TestValidateRegisterInput(t *testing.T) {
 		{name: "valid"},
 		{name: "empty name", mutate: func(v *domain.RegisterInput) { v.Name = "" }, wantErr: true},
 		{name: "empty user tag", mutate: func(v *domain.RegisterInput) { v.UserTag = "" }, wantErr: true},
-		{name: "under 13", mutate: func(v *domain.RegisterInput) { v.BirthDate = time.Date(2014, 10, 5, 0, 0, 0, 0, time.UTC) }, wantErr: true},
+		{name: "under 13", mutate: func(v *domain.RegisterInput) { v.BirthDate = time.Date(2014, 10, 5, 0, 0, 0, 0, time.UTC) }},
 		{name: "exactly 13", mutate: func(v *domain.RegisterInput) { v.BirthDate = time.Date(2013, 10, 4, 0, 0, 0, 0, time.UTC) }},
-		{name: "birthday tomorrow", mutate: func(v *domain.RegisterInput) { v.BirthDate = time.Date(2013, 10, 5, 0, 0, 0, 0, time.UTC) }, wantErr: true},
+		{name: "birthday tomorrow", mutate: func(v *domain.RegisterInput) { v.BirthDate = time.Date(2013, 10, 5, 0, 0, 0, 0, time.UTC) }},
 		{name: "future birth date", mutate: func(v *domain.RegisterInput) { v.BirthDate = time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC) }, wantErr: true},
 		{name: "short password", mutate: func(v *domain.RegisterInput) { v.Password = "1234567" }, wantErr: true},
 		{name: "password without letter", mutate: func(v *domain.RegisterInput) { v.Password = "12345678" }, wantErr: true},

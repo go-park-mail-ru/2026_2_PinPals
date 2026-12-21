@@ -160,6 +160,8 @@ message DeskResponse {
   optional string avatar_img_url = 5;
   int32 entry_status = 6;
   google.protobuf.Timestamp created_at = 7;
+  repeated string preview_images = 9;
+  optional int64 pins_count = 10;
   repeated PinResponse pins = 8;
 }
 

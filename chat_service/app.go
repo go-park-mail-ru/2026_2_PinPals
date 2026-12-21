@@ -6,13 +6,11 @@ import (
 	"time"
 
 	grpcdelivery "2026_2_PinPals/chat_service/delivery/grpc"
-
-	chatv1 "2026_2_PinPals/gen/chat/v1"
-
 	"2026_2_PinPals/chat_service/repository"
 	"2026_2_PinPals/chat_service/usecase"
-
+	chatv1 "2026_2_PinPals/gen/chat/v1"
 	"2026_2_PinPals/pkg/config"
+	"2026_2_PinPals/pkg/database"
 	"2026_2_PinPals/pkg/middleware"
 	"2026_2_PinPals/pkg/server"
 
@@ -34,6 +32,7 @@ func RegisterGRPC(
 		),
 	)
 
+	events, stop := database.Listen(pool, "chat_events")
 	service := usecase.NewService(
 		repository.NewRepository(pool),
 	)
@@ -45,12 +44,13 @@ func RegisterGRPC(
 		logger,
 	)
 
+	chatServer.Events = events
 	chatv1.RegisterChatServiceServer(
 		registrar,
 		chatServer,
 	)
 
-	return chatServer.CloseAll
+	return func() { stop(); chatServer.CloseAll() }
 }
 
 func Run(ctx context.Context) error {

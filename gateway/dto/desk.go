@@ -29,14 +29,16 @@ type UpdateDeskHTTPRequest struct {
 }
 
 type deskHTTP struct {
-	ID           int       `json:"desk_id"`
-	CreatorID    int       `json:"creator_id"`
-	Name         string    `json:"name"`
-	Description  *string   `json:"description,omitempty"`
-	AvatarImgURL *string   `json:"avatar_img_url,omitempty"`
-	EntryStatus  int16     `json:"entry_status"`
-	CreatedAt    time.Time `json:"created_at"`
-	Pins         []pinHTTP `json:"pins,omitempty"`
+	PinsCount     *int64    `json:"pins_count,omitempty"`
+	PreviewImages []string  `json:"preview_images,omitempty"`
+	ID            int       `json:"desk_id"`
+	CreatorID     int       `json:"creator_id"`
+	Name          string    `json:"name"`
+	Description   *string   `json:"description,omitempty"`
+	AvatarImgURL  *string   `json:"avatar_img_url,omitempty"`
+	EntryStatus   int16     `json:"entry_status"`
+	CreatedAt     time.Time `json:"created_at"`
+	Pins          []pinHTTP `json:"pins,omitempty"`
 }
 
 type deskListHTTP struct {
@@ -48,7 +50,7 @@ type deskPreviewHTTP struct {
 }
 
 func DeskToHTTP(value *pinv1.DeskResponse) deskHTTP {
-	result := deskHTTP{
+	result := deskHTTP{PinsCount: value.PinsCount, PreviewImages: value.PreviewImages,
 		ID:           int(value.GetDeskId()),
 		CreatorID:    int(value.GetCreatorId()),
 		Name:         value.GetName(),

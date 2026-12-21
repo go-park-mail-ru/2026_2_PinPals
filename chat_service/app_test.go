@@ -28,7 +28,13 @@ func TestRegisterGRPC(t *testing.T) {
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
-	RegisterGRPC(cfg, logger, &pgxpool.Pool{}, grpcServer)
+	pool, err := pgxpool.New(t.Context(), "postgres://localhost:1/test?sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	cleanup := RegisterGRPC(cfg, logger, pool, grpcServer)
+	defer cleanup()
 
 	if _, ok := grpcServer.GetServiceInfo()["chat.v1.ChatService"]; !ok {
 		t.Fatal("ChatService was not registered")

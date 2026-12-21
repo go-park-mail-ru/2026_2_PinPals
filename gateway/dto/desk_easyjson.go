@@ -233,6 +233,47 @@ func easyjson267e5bd3Decode20262PinPalsGatewayDto2(in *jlexer.Lexer, out *deskHT
 		key := in.UnsafeFieldName(false)
 		in.WantColon()
 		switch key {
+		case "pins_count":
+			if in.IsNull() {
+				in.Skip()
+				out.PinsCount = nil
+			} else {
+				if out.PinsCount == nil {
+					out.PinsCount = new(int64)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					*out.PinsCount = int64(in.Int64())
+				}
+			}
+		case "preview_images":
+			if in.IsNull() {
+				in.Skip()
+				out.PreviewImages = nil
+			} else {
+				in.Delim('[')
+				if out.PreviewImages == nil {
+					if !in.IsDelim(']') {
+						out.PreviewImages = make([]string, 0, 4)
+					} else {
+						out.PreviewImages = []string{}
+					}
+				} else {
+					out.PreviewImages = (out.PreviewImages)[:0]
+				}
+				for !in.IsDelim(']') {
+					var v7 string
+					if in.IsNull() {
+						in.Skip()
+					} else {
+						v7 = string(in.String())
+					}
+					out.PreviewImages = append(out.PreviewImages, v7)
+					in.WantComma()
+				}
+				in.Delim(']')
+			}
 		case "desk_id":
 			if in.IsNull() {
 				in.Skip()
@@ -309,13 +350,13 @@ func easyjson267e5bd3Decode20262PinPalsGatewayDto2(in *jlexer.Lexer, out *deskHT
 					out.Pins = (out.Pins)[:0]
 				}
 				for !in.IsDelim(']') {
-					var v7 pinHTTP
+					var v8 pinHTTP
 					if in.IsNull() {
 						in.Skip()
 					} else {
-						(v7).UnmarshalEasyJSON(in)
+						(v8).UnmarshalEasyJSON(in)
 					}
-					out.Pins = append(out.Pins, v7)
+					out.Pins = append(out.Pins, v8)
 					in.WantComma()
 				}
 				in.Delim(']')
@@ -338,9 +379,39 @@ func easyjson267e5bd3Encode20262PinPalsGatewayDto2(out *jwriter.Writer, in deskH
 	out.RawByte('{')
 	first := true
 	_ = first
+	if in.PinsCount != nil {
+		const prefix string = ",\"pins_count\":"
+		first = false
+		out.RawString(prefix[1:])
+		out.Int64(int64(*in.PinsCount))
+	}
+	if len(in.PreviewImages) != 0 {
+		const prefix string = ",\"preview_images\":"
+		if first {
+			first = false
+			out.RawString(prefix[1:])
+		} else {
+			out.RawString(prefix)
+		}
+		{
+			out.RawByte('[')
+			for v9, v10 := range in.PreviewImages {
+				if v9 > 0 {
+					out.RawByte(',')
+				}
+				out.String(string(v10))
+			}
+			out.RawByte(']')
+		}
+	}
 	{
 		const prefix string = ",\"desk_id\":"
-		out.RawString(prefix[1:])
+		if first {
+			first = false
+			out.RawString(prefix[1:])
+		} else {
+			out.RawString(prefix)
+		}
 		out.Int(int(in.ID))
 	}
 	{
@@ -378,11 +449,11 @@ func easyjson267e5bd3Encode20262PinPalsGatewayDto2(out *jwriter.Writer, in deskH
 		out.RawString(prefix)
 		{
 			out.RawByte('[')
-			for v8, v9 := range in.Pins {
-				if v8 > 0 {
+			for v11, v12 := range in.Pins {
+				if v11 > 0 {
 					out.RawByte(',')
 				}
-				(v9).MarshalEasyJSON(out)
+				(v12).MarshalEasyJSON(out)
 			}
 			out.RawByte(']')
 		}

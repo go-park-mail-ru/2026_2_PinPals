@@ -8,6 +8,7 @@ import (
 	"log/slog"
 
 	userv1 "2026_2_PinPals/gen/user/v1"
+	"2026_2_PinPals/pkg/birthdate"
 	"2026_2_PinPals/pkg/grpcapi"
 	"2026_2_PinPals/pkg/grpcmiddleware"
 	"2026_2_PinPals/pkg/images"
@@ -263,6 +264,9 @@ func (s *Server) changeSubscription(ctx context.Context, targetID int, subscribe
 }
 
 func userError(err error, fallback string) error {
+	if errors.Is(err, birthdate.ErrFuture) || errors.Is(err, birthdate.ErrTooOld) {
+		return grpcapi.NewValidationError(codes.InvalidArgument, "ошибка_валидации", map[string]string{"birth_date": err.Error()})
+	}
 	switch {
 	case errors.Is(err, domain.ErrValidation):
 		return status.Error(codes.InvalidArgument, fallback)
@@ -282,4 +286,20 @@ func updateError(err error) error {
 		return status.Error(codes.InvalidArgument, "некорректные данные профиля")
 	}
 	return status.Error(codes.Internal, "не удалось обновить профиль")
+}
+
+func (s *Server) ListSubscriptions(ctx context.Context, request *userv1.ListSubscriptionsRequest) (*userv1.ListSubscriptionsResponse, error) {
+	uid, err := grpcmiddleware.UserID(ctx, s.tokens, false, false)
+	if err != nil {
+		return nil, err
+	}
+	users, err := s.subscription.ListSubscriptions(ctx, uid, int(request.GetLimit()), int(request.GetOffset()))
+	if err != nil {
+		return nil, userError(err, "не удалось получить подписки")
+	}
+	out := &userv1.ListSubscriptionsResponse{Users: make([]*userv1.SubscriptionItem, 0, len(users))}
+	for _, u := range users {
+		out.Users = append(out.Users, &userv1.SubscriptionItem{UserId: int32(u.ID), UserTag: u.UserTag, AvatarUrl: u.AvatarURL})
+	}
+	return out, nil
 }

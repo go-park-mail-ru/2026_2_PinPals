@@ -40,31 +40,35 @@ type ShareListResponse struct {
 }
 
 type CommentRequest struct {
-	Body string `json:"body"`
+	ParentID *int64 `json:"parent_id,omitempty"`
+	Body     string `json:"body"`
 }
 
 type CommentResponse struct {
-	ID         int64     `json:"id"`
-	PinID      int64     `json:"pin_id"`
-	AuthorID   int       `json:"author_id"`
-	AuthorName string    `json:"author_name"`
-	AuthorTag  string    `json:"author_tag"`
-	Body       string    `json:"body"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	AuthorAvatarURL *string   `json:"author_avatar_url"`
+	ParentID        *int64    `json:"parent_id,omitempty"`
+	ID              int64     `json:"id"`
+	PinID           int64     `json:"pin_id"`
+	AuthorID        int       `json:"author_id"`
+	AuthorName      string    `json:"author_name"`
+	AuthorTag       string    `json:"author_tag"`
+	Body            string    `json:"body"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 type NotificationResponse struct {
-	ID           int64      `json:"id"`
-	Type         string     `json:"type"`
-	ResourceType *string    `json:"resource_type,omitempty"`
-	ResourceID   *int64     `json:"resource_id,omitempty"`
-	CommentID    *int64     `json:"comment_id,omitempty"`
-	ActorID      *int       `json:"actor_id,omitempty"`
-	ActorName    *string    `json:"actor_name,omitempty"`
-	ActorTag     *string    `json:"actor_tag,omitempty"`
-	CreatedAt    time.Time  `json:"created_at"`
-	ReadAt       *time.Time `json:"read_at,omitempty"`
+	ActorAvatarURL *string    `json:"actor_avatar_url"`
+	ID             int64      `json:"id"`
+	Type           string     `json:"type"`
+	ResourceType   *string    `json:"resource_type,omitempty"`
+	ResourceID     *int64     `json:"resource_id,omitempty"`
+	CommentID      *int64     `json:"comment_id,omitempty"`
+	ActorID        *int       `json:"actor_id,omitempty"`
+	ActorName      *string    `json:"actor_name,omitempty"`
+	ActorTag       *string    `json:"actor_tag,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
+	ReadAt         *time.Time `json:"read_at,omitempty"`
 }
 
 type UnreadCountResponse struct {
@@ -72,6 +76,7 @@ type UnreadCountResponse struct {
 }
 
 type CommentListResponse struct {
+	TotalCount   int64             `json:"total_count"`
 	Items        []CommentResponse `json:"items"`
 	NextBeforeID *int64            `json:"next_before_id,omitempty"`
 }
@@ -79,4 +84,9 @@ type CommentListResponse struct {
 type NotificationListResponse struct {
 	Items        []NotificationResponse `json:"items"`
 	NextBeforeID *int64                 `json:"next_before_id,omitempty"`
+}
+
+type NotificationEvent struct {
+	Type         string               `json:"type"`
+	Notification NotificationResponse `json:"notification"`
 }

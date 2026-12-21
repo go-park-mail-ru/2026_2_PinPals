@@ -6,6 +6,7 @@ import (
 
 	socialv1 "2026_2_PinPals/gen/social/v1"
 	"2026_2_PinPals/pkg/config"
+	"2026_2_PinPals/pkg/database"
 	"2026_2_PinPals/pkg/middleware"
 	delivery "2026_2_PinPals/social_service/delivery/grpc"
 	"2026_2_PinPals/social_service/repository"
@@ -21,7 +22,10 @@ func RegisterGRPC(cfg *config.Config, _ *slog.Logger, pool *pgxpool.Pool, regist
 		int64(cfg.Auth.TokenTTL/time.Second),
 		middleware.WithRevocationStore(middleware.NewPostgresTokenStore(pool)),
 	)
+	events, stop := database.Listen(pool, "social_events")
 	service := usecase.NewService(repository.NewPostgres(pool))
-	socialv1.RegisterSocialServiceServer(registrar, delivery.NewServer(service, tokens))
-	return nil
+	srv := delivery.NewServer(service, tokens)
+	srv.Events = events
+	socialv1.RegisterSocialServiceServer(registrar, srv)
+	return stop
 }

@@ -13,6 +13,7 @@ import (
 //
 //easyjson:skip
 type UserUpdateHTTPRequest struct {
+	BirthDate        json.RawMessage `json:"birth_date,omitempty"`
 	Name             *string         `json:"name,omitempty"`
 	UserTag          *string         `json:"user_tag,omitempty"`
 	Description      json.RawMessage `json:"description,omitempty"`
@@ -89,4 +90,14 @@ func UserSearchToHTTP(value *userv1.SearchUsersResponse) map[string]any {
 		})
 	}
 	return map[string]any{"users": items}
+}
+
+type SubscriptionItem struct {
+	UserID    int32   `json:"user_id"`
+	UserTag   string  `json:"user_tag"`
+	AvatarURL *string `json:"avatar_url"`
+}
+
+type SubscriptionList struct {
+	Users []SubscriptionItem `json:"users"`
 }

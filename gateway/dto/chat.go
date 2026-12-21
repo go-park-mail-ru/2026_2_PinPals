@@ -25,12 +25,14 @@ type participantHTTP struct {
 }
 
 type ChatHTTP struct {
-	ID          int             `json:"chat_id"`
-	Name        string          `json:"name"`
-	Participant participantHTTP `json:"participant"`
-	LastMessage *MessageHTTP    `json:"last_message,omitempty"`
-	CreatedAt   time.Time       `json:"created_at"`
-	UpdatedAt   time.Time       `json:"updated_at"`
+	UnreadCount       int64           `json:"unread_count"`
+	LastReadMessageID int32           `json:"last_read_message_id"`
+	ID                int             `json:"chat_id"`
+	Name              string          `json:"name"`
+	Participant       participantHTTP `json:"participant"`
+	LastMessage       *MessageHTTP    `json:"last_message,omitempty"`
+	CreatedAt         time.Time       `json:"created_at"`
+	UpdatedAt         time.Time       `json:"updated_at"`
 }
 
 type MessageHTTP struct {
@@ -46,7 +48,7 @@ type MessageHTTP struct {
 }
 
 func ChatToHTTP(value *chatv1.ChatResponse) ChatHTTP {
-	result := ChatHTTP{
+	result := ChatHTTP{UnreadCount: value.UnreadCount, LastReadMessageID: value.LastReadMessageId,
 		ID:        int(value.GetChatId()),
 		Name:      value.GetName(),
 		CreatedAt: timestampToTime(value.GetCreatedAt()),
@@ -86,4 +88,8 @@ func MessageToHTTP(value *chatv1.MessageResponse) MessageHTTP {
 		result.DeletedAt = &deletedAt
 	}
 	return result
+}
+
+type ReadChatRequest struct {
+	LastReadMessageID *int32 `json:"last_read_message_id,omitempty"`
 }

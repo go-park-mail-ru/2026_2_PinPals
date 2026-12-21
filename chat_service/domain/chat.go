@@ -47,10 +47,12 @@ type MessageView struct {
 }
 
 type Chat struct {
-	ID          int          `json:"chat_id"`
-	Name        string       `json:"name"`
-	Participant Participant  `json:"participant"`
-	LastMessage *MessageView `json:"last_message,omitempty"`
-	CreatedAt   time.Time    `json:"created_at"`
-	UpdatedAt   time.Time    `json:"updated_at"`
+	UnreadCount       int64
+	LastReadMessageID int
+	ID                int          `json:"chat_id"`
+	Name              string       `json:"name"`
+	Participant       Participant  `json:"participant"`
+	LastMessage       *MessageView `json:"last_message,omitempty"`
+	CreatedAt         time.Time    `json:"created_at"`
+	UpdatedAt         time.Time    `json:"updated_at"`
 }

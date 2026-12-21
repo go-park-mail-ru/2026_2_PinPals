@@ -10,6 +10,8 @@ import (
 
 // ChatRepository describes the persistence operations required by chat use cases.
 type ChatRepository interface {
+	Event(context.Context, int, int64) (*domain.MessageView, error)
+	MarkRead(ctx context.Context, userID, chatID, through int) error
 	CreateChat(ctx context.Context, userAID, userBID int) (domain.Chat, error)
 	ListChats(ctx context.Context, userID int) ([]domain.Chat, error)
 	HasAccess(ctx context.Context, userID, chatID int) (bool, error)
@@ -70,4 +72,18 @@ func (s *Service) DeleteMessage(ctx context.Context, chatID, messageID, userID i
 		return domain.ErrValidation
 	}
 	return s.repository.DeleteMessage(ctx, chatID, messageID, userID)
+}
+
+func (s *Service) MarkRead(ctx context.Context, userID, chatID, through int) error {
+	if userID <= 0 || chatID <= 0 || through < 0 {
+		return domain.ErrValidation
+	}
+	return s.repository.MarkRead(ctx, userID, chatID, through)
+}
+
+func (s *Service) Event(ctx context.Context, uid int, id int64) (*domain.MessageView, error) {
+	if uid < 1 || id < 1 {
+		return nil, domain.ErrValidation
+	}
+	return s.repository.Event(ctx, uid, id)
 }

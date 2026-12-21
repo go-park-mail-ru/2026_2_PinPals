@@ -11,18 +11,20 @@ import (
 	"syscall"
 	"time"
 
-	authv1 "2026_2_PinPals/gen/auth/v1"
-	chatv1 "2026_2_PinPals/gen/chat/v1"
-	pinv1 "2026_2_PinPals/gen/pin/v1"
-	socialv1 "2026_2_PinPals/gen/social/v1"
-	userv1 "2026_2_PinPals/gen/user/v1"
-
 	"2026_2_PinPals/gateway/handler"
 	"2026_2_PinPals/gateway/handler/auth"
 	"2026_2_PinPals/gateway/handler/chat"
+	"2026_2_PinPals/gateway/handler/festival"
 	"2026_2_PinPals/gateway/handler/pin"
 	"2026_2_PinPals/gateway/handler/social"
 	"2026_2_PinPals/gateway/handler/user"
+	ws "2026_2_PinPals/gateway/websocket"
+	authv1 "2026_2_PinPals/gen/auth/v1"
+	chatv1 "2026_2_PinPals/gen/chat/v1"
+	festivalv1 "2026_2_PinPals/gen/festival/v1"
+	pinv1 "2026_2_PinPals/gen/pin/v1"
+	socialv1 "2026_2_PinPals/gen/social/v1"
+	userv1 "2026_2_PinPals/gen/user/v1"
 	"2026_2_PinPals/pkg/middleware"
 	"2026_2_PinPals/pkg/server"
 
@@ -90,7 +92,7 @@ func Run(ctx context.Context) error {
 
 	rpc := handler.RPC{Logger: slog.Default()}
 	authHandler := auth.NewHandler(authv1.NewAuthServiceClient(authConn), rpc, cfg.tokenTTL, cfg.secureCookies)
-	userHandler := user.NewHandler(userv1.NewUserServiceClient(userConn), rpc, cfg.secureCookies)
+	userHandler := user.NewHandler(userv1.NewUserServiceClient(userConn), rpc, cfg.secureCookies, cfg.baseURL)
 	pinHandler := pin.NewHandler(pinv1.NewPinServiceClient(pinConn), rpc)
 	chatHandler := chat.NewHandler(chatv1.NewChatServiceClient(chatConn), rpc, cfg.allowedOrigins)
 
@@ -105,8 +107,12 @@ func Run(ctx context.Context) error {
 	}
 
 	mux := http.NewServeMux()
+	festival.Register(mux, festivalv1.NewFestivalServiceClient(pinConn), rpc, cfg.baseURL)
 	mux.Handle("/", httpHandler)
-	social.NewHandler(socialv1.NewSocialServiceClient(socialConn), rpc, cfg.baseURL).Register(mux)
+	socialHandler := social.NewHandler(socialv1.NewSocialServiceClient(socialConn), rpc, cfg.baseURL)
+	socialHandler.Register(mux)
+	mux.HandleFunc("GET /api/v1/chats/ws", chatHandler.Watch)
+	mux.HandleFunc("GET /api/v1/notifications/ws", socialHandler.Watch(ws.OriginCheck(cfg.allowedOrigins)))
 	httpHandler = mux
 
 	// HTTP middleware остаются только на gateway.

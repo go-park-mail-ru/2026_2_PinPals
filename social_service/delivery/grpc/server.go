@@ -17,6 +17,7 @@ import (
 )
 
 type Server struct {
+	Events grpcmiddleware.EventSource
 	pb.UnimplementedSocialServiceServer
 	service *usecase.Service
 	tokens  *middleware.TokenManager
@@ -60,7 +61,7 @@ func share(v *domain.Share) *pb.Share {
 }
 
 func comment(v domain.Comment) *pb.Comment {
-	return &pb.Comment{
+	return &pb.Comment{ParentId: v.ParentID, AuthorAvatarUrl: v.AuthorAvatarURL,
 		Id:         v.ID,
 		PinId:      int32(v.PinID),
 		AuthorId:   int32(v.AuthorID),
@@ -73,7 +74,7 @@ func comment(v domain.Comment) *pb.Comment {
 }
 
 func notification(v domain.Notification) *pb.Notification {
-	out := &pb.Notification{
+	out := &pb.Notification{ActorAvatarUrl: v.ActorAvatarURL,
 		Id:           v.ID,
 		Type:         v.Type,
 		ResourceId:   v.ResourceID,
@@ -160,11 +161,11 @@ func (s *Server) ListComments(ctx context.Context, q *pb.ListCommentsRequest) (*
 	if q.Limit < 0 || q.Limit > domain.MaxPageSize {
 		return nil, socialError(domain.ErrInvalid)
 	}
-	items, next, err := s.service.ListComments(ctx, int64(q.PinId), int(q.Limit), q.BeforeId)
+	items, next, total, err := s.service.ListComments(ctx, int64(q.PinId), int(q.Limit), q.BeforeId)
 	if err != nil {
 		return nil, socialError(err)
 	}
-	resp := &pb.ListCommentsResponse{NextBeforeId: next}
+	resp := &pb.ListCommentsResponse{TotalCount: total, NextBeforeId: next}
 	for i := range items {
 		resp.Items = append(resp.Items, comment(items[i]))
 	}
@@ -176,7 +177,7 @@ func (s *Server) CreateComment(ctx context.Context, q *pb.CreateCommentRequest) 
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.service.CreateComment(ctx, uid, int64(q.PinId), q.Body)
+	result, err := s.service.CreateComment(ctx, uid, int64(q.PinId), q.Body, q.ParentId)
 	if err != nil {
 		return nil, socialError(err)
 	}
@@ -266,4 +267,17 @@ func (s *Server) MarkAllNotificationsRead(ctx context.Context, q *pb.MarkAllNoti
 		return nil, socialError(err)
 	}
 	return &pb.MarkAllNotificationsReadResponse{}, nil
+}
+
+func (s *Server) Watch(_ *pb.UnreadCountRequest, stream pb.SocialService_WatchServer) error {
+	return grpcmiddleware.Watch(stream, s.tokens, s.Events, func(ctx context.Context, uid int, id int64) (*pb.Notification, error) {
+		n, err := s.service.Event(ctx, uid, id)
+		if err != nil {
+			return nil, socialError(err)
+		}
+		if n == nil {
+			return nil, nil
+		}
+		return notification(*n), nil
+	})
 }

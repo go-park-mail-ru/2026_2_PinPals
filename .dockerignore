@@ -16,3 +16,6 @@ Dockerfile
 **/dist
 **/__pycache__
 .pytest_cache
+
+*.dump
+docker-compose.override.yaml

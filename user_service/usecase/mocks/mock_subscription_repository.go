@@ -10,6 +10,7 @@
 package mocks
 
 import (
+	domain "2026_2_PinPals/user_service/domain"
 	context "context"
 	reflect "reflect"
 
@@ -66,4 +67,19 @@ func (m *MockSubscriptionRepository) DeleteSubscription(ctx context.Context, sub
 func (mr *MockSubscriptionRepositoryMockRecorder) DeleteSubscription(ctx, subscriberID, subscribeeID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteSubscription", reflect.TypeOf((*MockSubscriptionRepository)(nil).DeleteSubscription), ctx, subscriberID, subscribeeID)
+}
+
+// ListSubscriptions mocks base method.
+func (m *MockSubscriptionRepository) ListSubscriptions(ctx context.Context, subscriberID, limit, offset int) ([]domain.User, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListSubscriptions", ctx, subscriberID, limit, offset)
+	ret0, _ := ret[0].([]domain.User)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListSubscriptions indicates an expected call of ListSubscriptions.
+func (mr *MockSubscriptionRepositoryMockRecorder) ListSubscriptions(ctx, subscriberID, limit, offset any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSubscriptions", reflect.TypeOf((*MockSubscriptionRepository)(nil).ListSubscriptions), ctx, subscriberID, limit, offset)
 }

@@ -3,8 +3,6 @@ package chat
 import (
 	"context"
 	"net/http"
-	"net/url"
-	"strings"
 	"time"
 
 	"2026_2_PinPals/gateway/handler"
@@ -12,6 +10,7 @@ import (
 	chatv1 "2026_2_PinPals/gen/chat/v1"
 
 	"github.com/gorilla/websocket"
+	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 func (h *Handler) handleChatWebSocket(w http.ResponseWriter, r *http.Request, chatID int) {
@@ -39,7 +38,7 @@ func (h *Handler) handleChatWebSocket(w http.ResponseWriter, r *http.Request, ch
 		h.rpc.WriteGRPCError(w, r, err)
 		return
 	}
-	upgrader := websocket.Upgrader{ReadBufferSize: 1024, WriteBufferSize: 1024, CheckOrigin: h.checkWebSocketOrigin}
+	upgrader := websocket.Upgrader{ReadBufferSize: 1024, WriteBufferSize: 1024, CheckOrigin: chatws.OriginCheck(h.allowedOrigins)}
 	connection, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		cancel()
@@ -51,16 +50,8 @@ func (h *Handler) handleChatWebSocket(w http.ResponseWriter, r *http.Request, ch
 	chatws.Bridge(streamCtx, connection, stream)
 }
 
-func (h *Handler) checkWebSocketOrigin(r *http.Request) bool {
-	origin := strings.TrimRight(strings.TrimSpace(r.Header.Get("Origin")), "/")
-	if origin == "" {
-		return true
-	}
-	for _, allowed := range h.allowedOrigins {
-		if origin == strings.TrimRight(allowed, "/") {
-			return true
-		}
-	}
-	parsed, err := url.Parse(origin)
-	return err == nil && parsed.Host != "" && strings.EqualFold(parsed.Host, r.Host)
+func (h *Handler) Watch(w http.ResponseWriter, r *http.Request) {
+	chatws.Watch(w, r, h.rpc, chatws.OriginCheck(h.allowedOrigins), func(ctx context.Context) (chatv1.ChatService_WatchClient, error) {
+		return h.client.Watch(ctx, &emptypb.Empty{})
+	}, chatws.EventToHTTP)
 }

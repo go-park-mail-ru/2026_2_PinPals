@@ -41,6 +41,8 @@ else
 fi
 
 go test -coverprofile="$temp/unit.out" ./...
+PGPASSWORD="$POSTGRES_PASSWORD" FESTIVAL_TEST_DSN="host=$POSTGRES_HOST port=$POSTGRES_INTERNAL_PORT dbname=$POSTGRES_DB user=$POSTGRES_USER sslmode=disable" \
+    go test -count=1 -run '^TestFestivalLifecycle$' -coverpkg=./pin_service/...,./gateway/handler/festival,./social_service/repository -coverprofile="$temp/festivals.out" ./pin_service
 mkdir -p "$temp/bin"
 go build -buildvcs=false -cover -covermode=atomic -o "$temp/bin/" ./cmd/...
 python3 scripts/launch-integration.py "$temp" || {
@@ -51,4 +53,4 @@ python3 scripts/launch-integration.py "$temp" || {
     exit 1
 }
 go tool covdata textfmt -i="$temp/cov" -o="$temp/integration.out"
-python3 scripts/merge-coverage.py coverage.out "$temp/unit.out" "$temp/integration.out"
+python3 scripts/merge-coverage.py coverage.out "$temp/unit.out" "$temp/integration.out" "$temp/festivals.out"
