@@ -10,8 +10,7 @@ import (
 )
 
 type fakePinRepository struct {
-	createResult domain.Pin
-	createErr    error
+	createErr error
 
 	listResult  []domain.Pin
 	listHasNext bool
@@ -311,3 +310,4 @@ func TestGetPinNotFound(t *testing.T) {
 		)
 	}
 }
+func (f *fakePinRepository) IsAdmin(context.Context, int) (bool, error) { return false, nil }

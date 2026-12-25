@@ -58,8 +58,11 @@ const queryListChats = `
 		COALESCE(lm.message_id, 0), COALESCE(lm.author_id, 0),
 		COALESCE(lm.author_name, ''), COALESCE(lm.author_tag, ''),
 				COALESCE(lm.body, ''), COALESCE(lm.created_at, c.updated_at),
-		lm.deleted_at
-	FROM chat AS c
+		lm.deleted_at,coalesce(cr.last_message_id,0),
+ (SELECT count(*) FROM chat_message m WHERE m.chat_id=c.chat_id
+ AND m.author_id=peer.user_id AND NOT m.deleted AND m.message_id>coalesce(cr.last_message_id,0))
+ FROM chat AS c
+ LEFT JOIN chat_read cr ON cr.chat_id=c.chat_id AND cr.user_id=$1
 	JOIN "user" AS peer
 	  ON peer.user_id = CASE WHEN c.user_a_id = $1 THEN c.user_b_id ELSE c.user_a_id END
 	 AND peer.deleted_at IS NULL
@@ -179,7 +182,7 @@ func (r *Repository) ListChats(ctx context.Context, userID int) ([]domain.Chat, 
 			&chat.Participant.ID, &chat.Participant.Name, &chat.Participant.UserTag, &chat.Participant.AvatarURL,
 			&hasLastMessage,
 			&lastMessage.ID, &lastMessage.AuthorID, &lastMessage.AuthorName, &lastMessage.AuthorTag,
-			&lastMessage.Body, &lastMessage.CreatedAt, &lastMessage.DeletedAt,
+			&lastMessage.Body, &lastMessage.CreatedAt, &lastMessage.DeletedAt, &chat.LastReadMessageID, &chat.UnreadCount,
 		); err != nil {
 			return nil, err
 		}
@@ -299,4 +302,31 @@ func (r *Repository) DeleteMessage(ctx context.Context, chatID, messageID, userI
 		return domain.ErrChatNotFound
 	}
 	return domain.ErrMessageNotFound
+}
+
+// MarkRead advances only to an existing message in this chat, never backwards.
+func (r *Repository) MarkRead(ctx context.Context, userID, chatID, through int) error {
+	var id int
+	err := r.pool.QueryRow(ctx, `
+ INSERT INTO chat_read(chat_id,user_id,last_message_id)
+ SELECT c.chat_id,$1,CASE WHEN $3::integer>0 THEN $3 ELSE coalesce((SELECT max(message_id) FROM chat_message WHERE chat_id=c.chat_id),0) END
+ FROM chat c WHERE c.chat_id=$2 AND NOT c.deleted AND $1 IN(c.user_a_id,c.user_b_id)
+ AND ($3=0 OR EXISTS (SELECT FROM chat_message m WHERE m.chat_id=c.chat_id AND m.message_id=$3))
+ ON CONFLICT(chat_id,user_id) DO UPDATE SET last_message_id=greatest(chat_read.last_message_id,excluded.last_message_id)
+ RETURNING last_message_id`, userID, chatID, through).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrChatNotFound
+	}
+	return err
+}
+
+func (r *Repository) Event(ctx context.Context, uid int, id int64) (*domain.MessageView, error) {
+	m, err := scanMessage(r.pool.QueryRow(ctx, `SELECT m.message_id,m.chat_id,m.author_id,u.name,u.user_tag,
+ CASE WHEN m.deleted THEN '' ELSE m.body END,m.related_to,m.created_at,m.deleted_at
+ FROM chat_message m JOIN chat c USING(chat_id) JOIN "user" u ON u.user_id=m.author_id
+ WHERE m.message_id=$1 AND NOT c.deleted AND $2 IN(c.user_a_id,c.user_b_id)`, id, uid))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return &m, err
 }

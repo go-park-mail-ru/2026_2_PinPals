@@ -138,7 +138,10 @@ const querySearchPins = `
 		pin_id, creator_id, image_url, name, description,
 		created_at
 	FROM pin
-	WHERE name_tsv @@ websearch_to_tsquery('russian', $1)
+	WHERE (
+        name_tsv @@ websearch_to_tsquery('russian', $1)
+        OR ($1 ~ '^[[:alnum:]]+$' AND name ILIKE '%' || $1 || '%')
+    )
 	  AND deleted_at IS NULL
 	ORDER BY
 		ts_rank(name_tsv, websearch_to_tsquery('russian', $1)) DESC,

@@ -11,9 +11,6 @@ const (
 	ValidationRequired          = "обязательное поле"
 	ValidationTooShort          = "значение слишком короткое"
 	ValidationTooLong           = "значение слишком длинное"
-	ValidationUnderage          = "возраст меньше допустимого"
-	ValidationTooOld            = "возраст превышает допустимый"
-	ValidationFutureDate        = "дата не может быть в будущем"
 	ValidationMustContainLetter = "пароль должен содержать хотя бы одну букву"
 )
 

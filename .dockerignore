@@ -11,3 +11,11 @@ README.md
 docker-compose.yaml
 Dockerfile
 .dockerignore
+
+**/node_modules
+**/dist
+**/__pycache__
+.pytest_cache
+
+*.dump
+docker-compose.override.yaml

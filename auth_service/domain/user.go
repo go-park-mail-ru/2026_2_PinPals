@@ -27,8 +27,3 @@ type LoginInput struct {
 	UserTag  string
 	Password string
 }
-
-type AuthResponse struct {
-	Token string
-	User  User
-}

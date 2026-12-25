@@ -1,0 +1,165 @@
+syntax = "proto3";
+
+package social.v1;
+option go_package = "2026_2_PinPals/gen/social/v1;socialv1";
+
+import "google/protobuf/timestamp.proto";
+
+service SocialService {
+  rpc CreateShare(CreateShareRequest) returns (CreateShareResponse);
+  rpc GetShare(GetShareRequest) returns (GetShareResponse);
+  rpc ListShares(ListSharesRequest) returns (ListSharesResponse);
+  rpc RevokeShare(RevokeShareRequest) returns (RevokeShareResponse);
+  rpc ListComments(ListCommentsRequest) returns (ListCommentsResponse);
+  rpc CreateComment(CreateCommentRequest) returns (CreateCommentResponse);
+  rpc UpdateComment(UpdateCommentRequest) returns (UpdateCommentResponse);
+  rpc DeleteComment(DeleteCommentRequest) returns (DeleteCommentResponse);
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
+  rpc Watch(UnreadCountRequest) returns (stream Notification);
+  rpc UnreadCount(UnreadCountRequest) returns (UnreadCountResponse);
+  rpc MarkNotificationRead(MarkNotificationReadRequest) returns (MarkNotificationReadResponse);
+  rpc MarkAllNotificationsRead(MarkAllNotificationsReadRequest) returns (MarkAllNotificationsReadResponse);
+}
+
+message Share {
+  int64 id = 1;
+  string resource_type = 2;
+  int32 resource_id = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  google.protobuf.Timestamp revoked_at = 6;
+}
+
+message Comment {
+  optional int64 parent_id = 9;
+  optional string author_avatar_url = 10;
+  int64 id = 1;
+  int32 pin_id = 2;
+  int32 author_id = 3;
+  string author_name = 4;
+  string author_tag = 5;
+  string body = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message Notification {
+  optional string actor_avatar_url = 11;
+  int64 id = 1;
+  string type = 2;
+  optional string resource_type = 3;
+  optional int64 resource_id = 4;
+  optional int64 comment_id = 5;
+  optional int32 actor_id = 6;
+  optional string actor_name = 7;
+  optional string actor_tag = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp read_at = 10;
+}
+
+message CreateShareRequest {
+  string resource_type = 1;
+  int32 resource_id = 2;
+  int64 expires_in_hours = 3;
+}
+
+message CreateShareResponse {
+  Share share = 1;
+  string token = 2;
+}
+
+message GetShareRequest {
+  string token = 1;
+}
+
+message GetShareResponse {
+  int64 share_id = 1;
+  string resource_type = 2;
+  int32 resource_id = 3;
+  string title = 4;
+  optional string description = 5;
+  optional string image_url = 6;
+  int32 owner_id = 7;
+  string owner_name = 8;
+  string owner_tag = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message ListSharesRequest {
+  int32 limit = 1;
+  int64 before_id = 2;
+}
+
+message ListSharesResponse {
+  repeated Share items = 1;
+  optional int64 next_before_id = 2;
+}
+
+message RevokeShareRequest {
+  int64 share_id = 1;
+}
+
+message RevokeShareResponse {}
+
+message ListCommentsRequest {
+  int32 limit = 1;
+  int64 before_id = 2;
+  int32 pin_id = 3;
+}
+
+message ListCommentsResponse {
+  int64 total_count = 3;
+  repeated Comment items = 1;
+  optional int64 next_before_id = 2;
+}
+
+message CreateCommentRequest {
+  optional int64 parent_id = 3;
+  int32 pin_id = 1;
+  string body = 2;
+}
+
+message CreateCommentResponse {
+  Comment comment = 1;
+}
+
+message UpdateCommentRequest {
+  int64 comment_id = 1;
+  string body = 2;
+}
+
+message UpdateCommentResponse {
+  Comment comment = 1;
+}
+
+message DeleteCommentRequest {
+  int64 comment_id = 1;
+}
+
+message DeleteCommentResponse {}
+
+message ListNotificationsRequest {
+  int32 limit = 1;
+  int64 before_id = 2;
+}
+
+message ListNotificationsResponse {
+  repeated Notification items = 1;
+  optional int64 next_before_id = 2;
+}
+
+message UnreadCountRequest {}
+
+message UnreadCountResponse {
+  int64 count = 1;
+}
+
+message MarkNotificationReadRequest {
+  int64 notification_id = 1;
+}
+
+message MarkNotificationReadResponse {}
+
+message MarkAllNotificationsReadRequest {}
+
+message MarkAllNotificationsReadResponse {}

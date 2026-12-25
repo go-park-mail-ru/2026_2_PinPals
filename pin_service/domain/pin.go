@@ -54,15 +54,17 @@ const (
 )
 
 type Desk struct {
-	ID           int
-	CreatorID    int
-	Name         string
-	Description  *string
-	AvatarImgURL *string
-	EntryStatus  int16
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	DeletedAt    *time.Time
+	PinsCount     int64
+	PreviewImages []string
+	ID            int
+	CreatorID     int
+	Name          string
+	Description   *string
+	AvatarImgURL  *string
+	EntryStatus   int16
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	DeletedAt     *time.Time
 }
 
 type DeskWithPins struct {
@@ -91,6 +93,6 @@ type UpdateDeskInput struct {
 }
 
 type LikeStats struct {
-	Count     int  `json:"likes_count"`
-	LikedByMe bool `json:"liked_by_me"`
+	Count     int64 `json:"likes_count"`
+	LikedByMe bool  `json:"liked_by_me"`
 }

@@ -1,3 +1,7 @@
+x-internal-http: &internal-http
+  NO_PROXY: "localhost,127.0.0.1,::1,gateway,auth_service,pin_service,user_service,chat_service,social_service,postgres,${NO_PROXY:-}"
+  no_proxy: "localhost,127.0.0.1,::1,gateway,auth_service,pin_service,user_service,chat_service,social_service,postgres,${NO_PROXY:-}"
+
 services:
 
   postgres:
@@ -10,10 +14,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - postgres_data:${POSTGRES_DATA_TARGET:-/var/lib/postgresql}
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -56,6 +60,12 @@ services:
 
 
   auth_service:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/metrics"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 10s
     build:
       context: .
       dockerfile: Dockerfile
@@ -86,6 +96,12 @@ services:
 
 
   pin_service:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/metrics"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 10s
     build:
       context: .
       dockerfile: Dockerfile
@@ -120,6 +136,12 @@ services:
       - app-network
 
   chat_service:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/metrics"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 10s
     build:
       context: .
       dockerfile: Dockerfile
@@ -149,6 +171,12 @@ services:
       - app-network
 
   user_service:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/metrics"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 10s
     build:
       context: .
       dockerfile: Dockerfile
@@ -158,8 +186,12 @@ services:
     container_name: user_service
     restart: unless-stopped
 
-    ports:
-      - "8003:8000"
+    expose:
+      - "9000"
+
+    environment:
+      GRPC_PORT: "9000"
+      APP_BASE_URL: ${APP_BASE_URL}
 
     env_file:
       - .env
@@ -175,6 +207,57 @@ services:
       image_storage_init:
         condition: service_completed_successfully
 
+    networks:
+      - app-network
+
+  social_service:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/metrics"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 10s
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE: social_service
+    container_name: social_service
+    restart: unless-stopped
+    expose:
+      - "9000"
+      - "9100"
+    environment:
+      GRPC_PORT: "9000"
+      METRICS_PORT: "9100"
+      APP_BASE_URL: ${APP_BASE_URL}
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - app-network
+
+  nginx:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 10s
+    image: nginx:1.30.9-alpine3.24-slim
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${FRONTEND_DIST_PATH:-./dist}:/usr/share/nginx/html:ro
+    container_name: pinpals_nginx
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    depends_on:
+      - gateway
     networks:
       - app-network
 
@@ -204,19 +287,25 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
-      GF_SERVER_ROOT_URL: http://localhost:3001
+      GF_SERVER_ROOT_URL: http://localhost:${GRAFANA_PORT:-3002}
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
     ports:
-      - "127.0.0.1:3001:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3002}:3000"
     depends_on:
       - prometheus
     networks:
       - app-network
 
   gateway:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/healthz"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 10s
     build:
       context: .
       dockerfile: Dockerfile
@@ -226,19 +315,22 @@ services:
     container_name: gateway
     restart: unless-stopped
 
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
 
     env_file:
       - .env
 
     environment:
+      <<: *internal-http
       APP_PORT: "8000"
       APP_BASE_URL: ${APP_BASE_URL}
 
       AUTH_GRPC_ADDR: auth_service:9000
       PIN_GRPC_ADDR: pin_service:9000
       USER_GRPC_ADDR: user_service:9000
+      CHAT_GRPC_ADDR: chat_service:9000
+      SOCIAL_GRPC_ADDR: social_service:9000
 
     depends_on:
       auth_service:
@@ -246,6 +338,10 @@ services:
       pin_service:
         condition: service_started
       user_service:
+        condition: service_started
+      chat_service:
+        condition: service_started
+      social_service:
         condition: service_started
 
     networks:

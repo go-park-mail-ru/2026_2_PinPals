@@ -9,6 +9,7 @@ import (
 )
 
 type repositoryStub struct {
+	ChatRepository
 	createMessageBody string
 	createMessageErr  error
 	deleteMessageCall int
@@ -17,17 +18,21 @@ type repositoryStub struct {
 func (r *repositoryStub) CreateChat(context.Context, int, int) (domain.Chat, error) {
 	return domain.Chat{}, nil
 }
+
 func (r *repositoryStub) ListChats(context.Context, int) ([]domain.Chat, error) {
 	return []domain.Chat{}, nil
 }
+
 func (r *repositoryStub) HasAccess(context.Context, int, int) (bool, error) { return true, nil }
 func (r *repositoryStub) ListMessages(context.Context, int, int, int, int) ([]domain.MessageView, error) {
 	return []domain.MessageView{}, nil
 }
+
 func (r *repositoryStub) CreateMessage(_ context.Context, _, _ int, body string, _ *int) (domain.MessageView, error) {
 	r.createMessageBody = body
 	return domain.MessageView{Message: domain.Message{Body: body}}, r.createMessageErr
 }
+
 func (r *repositoryStub) DeleteMessage(context.Context, int, int, int) error {
 	r.deleteMessageCall++
 	return nil

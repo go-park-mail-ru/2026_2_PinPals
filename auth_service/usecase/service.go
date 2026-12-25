@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"2026_2_PinPals/auth_service/domain"
+	"2026_2_PinPals/pkg/birthdate"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -49,31 +50,25 @@ func (s *Service) Register(ctx context.Context, input domain.RegisterInput) (dom
 	return s.repository.CreateUser(ctx, input, string(hash))
 }
 
-func (s *Service) Login(ctx context.Context, input domain.LoginInput, issueToken func(userID int) (string, error)) (domain.AuthResponse, error) {
+func (s *Service) Login(ctx context.Context, input domain.LoginInput) (domain.User, error) {
 	input.UserTag = strings.TrimSpace(input.UserTag)
 	if input.UserTag == "" || input.Password == "" {
-		return domain.AuthResponse{}, domain.ErrValidation
+		return domain.User{}, domain.ErrValidation
 	}
 
 	user, passwordHash, err := s.repository.GetUserWithPasswordHash(ctx, input.UserTag)
 	if err != nil {
 		if errors.Is(err, domain.ErrUserNotFound) {
-			return domain.AuthResponse{}, domain.ErrInvalidCredentials
+			return domain.User{}, domain.ErrInvalidCredentials
 		}
-
-		return domain.AuthResponse{}, err
+		return domain.User{}, err
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(input.Password)); err != nil {
-		return domain.AuthResponse{}, domain.ErrInvalidCredentials
+		return domain.User{}, domain.ErrInvalidCredentials
 	}
 
-	token, err := issueToken(user.ID)
-	if err != nil {
-		return domain.AuthResponse{}, err
-	}
-
-	return domain.AuthResponse{Token: token, User: user}, nil
+	return user, nil
 }
 
 func validateRegisterInput(input domain.RegisterInput, now time.Time) error {
@@ -93,19 +88,8 @@ func validateRegisterInput(input domain.RegisterInput, now time.Time) error {
 
 	if input.BirthDate.IsZero() {
 		fields["birth_date"] = domain.ValidationRequired
-	} else {
-		birthDate := input.BirthDate.UTC()
-		currentTime := now.UTC()
-
-		if birthDate.After(currentTime) {
-			fields["birth_date"] = domain.ValidationFutureDate
-		} else {
-			age := calculateAge(birthDate, currentTime)
-
-			if age < 13 {
-				fields["birth_date"] = domain.ValidationUnderage
-			}
-		}
+	} else if err := birthdate.Validate(input.BirthDate, now); err != nil {
+		fields["birth_date"] = err.Error()
 	}
 
 	if input.Password == "" {
@@ -124,30 +108,6 @@ func validateRegisterInput(input domain.RegisterInput, now time.Time) error {
 	}
 
 	return nil
-}
-
-func calculateAge(birthDate, today time.Time) int {
-	birthDate = birthDate.UTC()
-	today = today.UTC()
-
-	age := today.Year() - birthDate.Year()
-
-	birthdayThisYear := time.Date(
-		today.Year(),
-		birthDate.Month(),
-		birthDate.Day(),
-		0,
-		0,
-		0,
-		0,
-		time.UTC,
-	)
-
-	if today.Before(birthdayThisYear) {
-		age--
-	}
-
-	return age
 }
 
 func hasLetter(s string) bool {

@@ -13,9 +13,7 @@ import (
 func TestRegisterCreatesUserInRepository(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	repo := mocks.NewMockUserRepository(ctrl)
-	input := domain.RegisterInput{
-		Name: "Alex", UserTag: "alex", BirthDate: time.Date(2004, 7, 21, 0, 0, 0, 0, time.UTC), Password: "password123",
-	}
+	input := domain.RegisterInput{Name: "Alex", UserTag: "alex", BirthDate: time.Date(2004, 7, 21, 0, 0, 0, 0, time.UTC), Password: "password123"}
 	repo.EXPECT().CreateUser(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, got domain.RegisterInput, passwordHash string) (domain.User, error) {
 			if got.UserTag != "alex" {

@@ -25,7 +25,7 @@ func CORS(allowedOrigins []string) func(http.Handler) http.Handler {
 						return
 					}
 				}
-				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 				w.Header().Set("Access-Control-Allow-Headers", "Accept, Authorization, Content-Type, X-CSRF-Token, X-Request-ID")
 				w.Header().Set("Access-Control-Max-Age", "300")
 				w.WriteHeader(http.StatusNoContent)
