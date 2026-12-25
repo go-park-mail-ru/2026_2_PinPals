@@ -11,6 +11,7 @@ service FestivalService {
  rpc Leaderboard(PageRequest) returns (BoardResponse);
  rpc Submit(EntryRequest) returns (Quota);
  rpc Vote(VoteRequest) returns (Ack);
+ rpc Withdraw(EntryRequest) returns (Ack);
  rpc Remaining(IdRequest) returns (Quota);
  rpc Me(MeRequest) returns (Profile);
  rpc PinFestivals(PinFestivalsRequest) returns (PinFestivalsResponse);

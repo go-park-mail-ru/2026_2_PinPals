@@ -159,6 +159,14 @@ func (s *FestivalServer) Vote(ctx context.Context, q *pb.VoteRequest) (*pb.Ack, 
 	return &pb.Ack{}, festivalError(s.Service.Vote(ctx, q.Id, q.PinId, uid, q.Active))
 }
 
+func (s *FestivalServer) Withdraw(ctx context.Context, q *pb.EntryRequest) (*pb.Ack, error) {
+	uid, e := grpcmiddleware.UserID(ctx, s.Tokens, false, true)
+	if e != nil {
+		return nil, e
+	}
+	return &pb.Ack{}, festivalError(s.Service.Withdraw(ctx, q.GetId(), q.GetPinId(), uid))
+}
+
 func (s *FestivalServer) Me(ctx context.Context, q *pb.MeRequest) (*pb.Profile, error) {
 	uid, e := grpcmiddleware.UserID(ctx, s.Tokens, false, false)
 	if e != nil {

@@ -181,4 +181,31 @@ SELECT 2,pin_id,creator_id,now()-interval '90 minutes' FROM pin WHERE creator_id
 		require.Contains(t, request(0, "GET", "festivals/3/leaderboard?limit=1", "", 200), `"author_id":3`)
 		request(1, "POST", "admin/festivals/3/close", "", 200)
 	}
+
+	// Withdrawal: the pin leaves the festival with its votes, but stays published.
+	exec(`INSERT INTO festival(name,admin_id,ends_at) VALUES('withdraw',1,now()+interval '1 hour')`)
+	const own = "festivals/4/pins/2"
+	for pin := 2; pin <= 6; pin++ {
+		request(2, "POST", "festivals/4/pins", fmt.Sprintf(`{"pin_id":%d}`, pin), 201)
+	}
+	request(3, "PUT", own+"/vote", "", 204)
+	request(0, "DELETE", own, "", 401)
+	request(3, "DELETE", own, "", 403)
+	request(2, "DELETE", "festivals/4/pins/999", "", 404)
+	request(2, "DELETE", "festivals/999/pins/2", "", 404)
+	request(2, "DELETE", "festivals/4/pins/abc", "", 400)
+	request(2, "DELETE", own, "", 204)
+	request(2, "DELETE", own, "", 404)
+	require.Contains(t, request(2, "GET", "festivals/4/remaining", "", 200), `"remaining":1`)
+	var votes, alive int
+	require.NoError(t, pool.QueryRow(ctx, "SELECT count(*) FROM festival_vote WHERE festival_id=4 AND pin_id=2").Scan(&votes))
+	require.Zero(t, votes)
+	require.NoError(t, pool.QueryRow(ctx, "SELECT count(*) FROM pin WHERE pin_id=2 AND deleted_at IS NULL").Scan(&alive))
+	require.Equal(t, 1, alive)
+	request(2, "POST", "festivals/4/pins", `{"pin_id":2}`, 201) // the freed slot is usable again
+	require.NotContains(t, request(0, "GET", "festivals/4/leaderboard", "", 200), `"votes":1`)
+	request(1, "DELETE", own, "", 204) // administrator, foreign pin
+	request(1, "POST", "admin/festivals/4/close", "", 200)
+	request(2, "DELETE", "festivals/4/pins/3", "", 409)
+	request(1, "DELETE", "festivals/4/pins/3", "", 409)
 }

@@ -166,6 +166,33 @@ WHERE festival_id=$1 AND pin_id=$2 AND pin.deleted_at IS NULL AND u.deleted_at I
 	})
 }
 
+// Withdraw deletes the submission together with its festival votes.
+// The exclusive lock keeps new votes out until the transaction ends.
+func (r *Repository) Withdraw(ctx context.Context, id, pin int32, uid int, moderator bool) error {
+	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		if e := lockFestival(ctx, tx, id, true); e != nil {
+			return e
+		}
+		var author int
+		e := tx.QueryRow(ctx, "SELECT author_id FROM festival_entry WHERE festival_id=$1 AND pin_id=$2", id, pin).Scan(&author)
+		if errors.Is(e, pgx.ErrNoRows) {
+			return d.ErrFestivalMissing
+		}
+		if e != nil {
+			return e
+		}
+		if author != uid && !moderator {
+			return d.ErrFestivalForbidden
+		}
+		// festival_vote references festival_entry, so votes are deleted first.
+		if _, e = tx.Exec(ctx, "DELETE FROM festival_vote WHERE festival_id=$1 AND pin_id=$2", id, pin); e != nil {
+			return e
+		}
+		_, e = tx.Exec(ctx, "DELETE FROM festival_entry WHERE festival_id=$1 AND pin_id=$2", id, pin)
+		return e
+	})
+}
+
 // A missing pin is distinct from an existing pin with no submissions.
 // The deadline applies even before the background settlement commits.
 func (r *Repository) PinFestivals(ctx context.Context, pinID int32, festivalID *int32) (d.PinFestivals, error) {

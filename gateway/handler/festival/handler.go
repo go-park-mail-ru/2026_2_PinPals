@@ -31,6 +31,7 @@ func Register(mux *http.ServeMux, client pb.FestivalServiceClient, rpc handler.R
 	mux.HandleFunc("GET /api/v1/festivals/{id}/leaderboard", withID(h.board))
 	mux.HandleFunc("GET /api/v1/festivals/{id}/remaining", withID(h.remaining))
 	mux.HandleFunc("POST /api/v1/festivals/{id}/pins", withID(h.submit))
+	mux.HandleFunc("DELETE /api/v1/festivals/{id}/pins/{pin}", withID(h.withdraw))
 	mux.HandleFunc("PUT /api/v1/festivals/{id}/pins/{pin}/vote", withID(h.vote))
 	mux.HandleFunc("DELETE /api/v1/festivals/{id}/pins/{pin}/vote", withID(h.vote))
 	mux.HandleFunc("POST /api/v1/admin/festivals", h.create)
@@ -178,6 +179,18 @@ func (h Handler) vote(w http.ResponseWriter, r *http.Request, id int32) {
 		return
 	}
 	_, ok := call(h, w, r, &pb.VoteRequest{Id: id, PinId: int32(pin), Active: r.Method == http.MethodPut}, h.client.Vote)
+	if ok {
+		w.WriteHeader(204)
+	}
+}
+
+func (h Handler) withdraw(w http.ResponseWriter, r *http.Request, id int32) {
+	pin, err := strconv.ParseInt(r.PathValue("pin"), 10, 32)
+	if err != nil || pin < 1 {
+		httpx.WriteError(w, 400, "некорректный pin_id")
+		return
+	}
+	_, ok := call(h, w, r, &pb.EntryRequest{Id: id, PinId: int32(pin)}, h.client.Withdraw)
 	if ok {
 		w.WriteHeader(204)
 	}

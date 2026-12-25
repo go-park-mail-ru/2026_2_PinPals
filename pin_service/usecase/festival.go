@@ -23,6 +23,7 @@ type FestivalRepository interface {
 	Board(context.Context, d.FestivalPage, int) ([]d.Rank, error)
 	Submit(context.Context, int32, int32, int) (d.Quota, error)
 	Vote(context.Context, int32, int32, int, bool) error
+	Withdraw(context.Context, int32, int32, int, bool) error
 }
 
 type Festivals struct{ repo FestivalRepository }
@@ -136,6 +137,17 @@ func (s *Festivals) Vote(ctx context.Context, id, pin int32, uid int, active boo
 		return d.ErrFestivalInput
 	}
 	return s.repo.Vote(ctx, id, pin, uid, active)
+}
+
+func (s *Festivals) Withdraw(ctx context.Context, id, pin int32, uid int) error {
+	if id < 1 || pin < 1 {
+		return d.ErrFestivalInput
+	}
+	admin, err := s.repo.IsAdmin(ctx, uid)
+	if err != nil {
+		return err
+	}
+	return s.repo.Withdraw(ctx, id, pin, uid, admin)
 }
 
 func (s *Festivals) PinFestivals(ctx context.Context, pinID int32, festivalID *int32) (d.PinFestivals, error) {
