@@ -195,19 +195,23 @@ func (r *Repository) Withdraw(ctx context.Context, id, pin int32, uid int, moder
 
 // A missing pin is distinct from an existing pin with no submissions.
 // The deadline applies even before the background settlement commits.
-func (r *Repository) PinFestivals(ctx context.Context, pinID int32, festivalID *int32) (d.PinFestivals, error) {
+func (r *Repository) PinFestivals(ctx context.Context, pinID int32, festivalID *int32, uid int, moderator bool) (d.PinFestivals, error) {
 	const query = `
  SELECT coalesce(array_agg(f.id ORDER BY f.id DESC)
    FILTER (WHERE f.closed_at IS NULL AND f.ends_at>now()),'{}'),
    coalesce(array_agg(f.id ORDER BY f.id DESC)
-   FILTER (WHERE f.closed_at IS NOT NULL OR f.ends_at<=now()),'{}')
+   FILTER (WHERE f.closed_at IS NOT NULL OR f.ends_at<=now()),'{}'),
+ coalesce(array_agg(f.id ORDER BY f.id DESC)
+   FILTER (WHERE f.closed_at IS NULL AND f.ends_at>now()
+     AND (e.author_id=$3 OR $4::boolean)),'{}')
  FROM pin p
  LEFT JOIN festival_entry e ON e.pin_id=p.pin_id AND ($2::integer IS NULL OR e.festival_id=$2)
  LEFT JOIN festival f ON f.id=e.festival_id
  WHERE p.pin_id=$1 AND p.deleted_at IS NULL
  GROUP BY p.pin_id`
 	var v d.PinFestivals
-	err := r.pool.QueryRow(ctx, query, pinID, festivalID).Scan(&v.ActiveIDs, &v.ClosedIDs)
+	err := r.pool.QueryRow(ctx, query, pinID, festivalID, uid, moderator).
+		Scan(&v.ActiveIDs, &v.ClosedIDs, &v.WithdrawableIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return v, d.ErrFestivalMissing
 	}

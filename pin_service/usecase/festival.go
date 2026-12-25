@@ -10,7 +10,7 @@ import (
 )
 
 type FestivalRepository interface {
-	PinFestivals(context.Context, int32, *int32) (d.PinFestivals, error)
+	PinFestivals(context.Context, int32, *int32, int, bool) (d.PinFestivals, error)
 	IsAdmin(context.Context, int) (bool, error)
 	CreateFestival(context.Context, int, d.Festival) (d.Festival, error)
 	Festival(context.Context, int32, bool) (d.Festival, error)
@@ -150,11 +150,18 @@ func (s *Festivals) Withdraw(ctx context.Context, id, pin int32, uid int) error 
 	return s.repo.Withdraw(ctx, id, pin, uid, admin)
 }
 
-func (s *Festivals) PinFestivals(ctx context.Context, pinID int32, festivalID *int32) (d.PinFestivals, error) {
+func (s *Festivals) PinFestivals(ctx context.Context, pinID int32, festivalID *int32, uid int) (d.PinFestivals, error) {
 	if pinID < 1 || (festivalID != nil && *festivalID < 1) {
 		return d.PinFestivals{}, d.ErrFestivalInput
 	}
-	return s.repo.PinFestivals(ctx, pinID, festivalID)
+	moderator := false
+	if uid > 0 {
+		var err error
+		if moderator, err = s.repo.IsAdmin(ctx, uid); err != nil {
+			return d.PinFestivals{}, err
+		}
+	}
+	return s.repo.PinFestivals(ctx, pinID, festivalID, uid, moderator)
 }
 
 func (s *Festivals) SettleDue(ctx context.Context) error { return s.repo.SettleDue(ctx) }

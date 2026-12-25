@@ -40,4 +40,5 @@ message PinFestivalsRequest {
 message PinFestivalsResponse {
   repeated int32 active_ids = 1;
   repeated int32 closed_ids = 2;
+  repeated int32 withdrawable_ids = 3;
 }

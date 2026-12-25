@@ -247,5 +247,6 @@ func (h Handler) pinFestivals(w http.ResponseWriter, r *http.Request, id int32) 
 		Participating: len(v.ActiveIds) > 0,
 		ActiveIDs:     append([]int32{}, v.ActiveIds...),
 		ClosedIDs:     append([]int32{}, v.ClosedIds...),
+		WithdrawableIDs: append([]int32{}, v.WithdrawableIds...),
 	})
 }

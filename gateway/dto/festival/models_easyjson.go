@@ -568,6 +568,33 @@ func easyjsonD2b7633eDecode20262PinPalsGatewayDtoFestival4(in *jlexer.Lexer, out
 				}
 				in.Delim(']')
 			}
+		case "withdrawable_ids":
+			if in.IsNull() {
+				in.Skip()
+				out.WithdrawableIDs = nil
+			} else {
+				in.Delim('[')
+				if out.WithdrawableIDs == nil {
+					if !in.IsDelim(']') {
+						out.WithdrawableIDs = make([]int32, 0, 16)
+					} else {
+						out.WithdrawableIDs = []int32{}
+					}
+				} else {
+					out.WithdrawableIDs = (out.WithdrawableIDs)[:0]
+				}
+				for !in.IsDelim(']') {
+					var v6 int32
+					if in.IsNull() {
+						in.Skip()
+					} else {
+						v6 = int32(in.Int32())
+					}
+					out.WithdrawableIDs = append(out.WithdrawableIDs, v6)
+					in.WantComma()
+				}
+				in.Delim(']')
+			}
 		default:
 			in.AddError(&jlexer.LexerError{
 				Offset: in.GetPos(),
@@ -598,11 +625,11 @@ func easyjsonD2b7633eEncode20262PinPalsGatewayDtoFestival4(out *jwriter.Writer, 
 			out.RawString("null")
 		} else {
 			out.RawByte('[')
-			for v6, v7 := range in.ActiveIDs {
-				if v6 > 0 {
+			for v7, v8 := range in.ActiveIDs {
+				if v7 > 0 {
 					out.RawByte(',')
 				}
-				out.Int32(int32(v7))
+				out.Int32(int32(v8))
 			}
 			out.RawByte(']')
 		}
@@ -614,11 +641,27 @@ func easyjsonD2b7633eEncode20262PinPalsGatewayDtoFestival4(out *jwriter.Writer, 
 			out.RawString("null")
 		} else {
 			out.RawByte('[')
-			for v8, v9 := range in.ClosedIDs {
-				if v8 > 0 {
+			for v9, v10 := range in.ClosedIDs {
+				if v9 > 0 {
 					out.RawByte(',')
 				}
-				out.Int32(int32(v9))
+				out.Int32(int32(v10))
+			}
+			out.RawByte(']')
+		}
+	}
+	{
+		const prefix string = ",\"withdrawable_ids\":"
+		out.RawString(prefix)
+		if in.WithdrawableIDs == nil && (out.Flags&jwriter.NilSliceAsEmpty) == 0 {
+			out.RawString("null")
+		} else {
+			out.RawByte('[')
+			for v11, v12 := range in.WithdrawableIDs {
+				if v11 > 0 {
+					out.RawByte(',')
+				}
+				out.Int32(int32(v12))
 			}
 			out.RawByte(']')
 		}
@@ -849,13 +892,13 @@ func easyjsonD2b7633eDecode20262PinPalsGatewayDtoFestival6(in *jlexer.Lexer, out
 					out.Festivals = (out.Festivals)[:0]
 				}
 				for !in.IsDelim(']') {
-					var v10 Festival
+					var v13 Festival
 					if in.IsNull() {
 						in.Skip()
 					} else {
-						(v10).UnmarshalEasyJSON(in)
+						(v13).UnmarshalEasyJSON(in)
 					}
-					out.Festivals = append(out.Festivals, v10)
+					out.Festivals = append(out.Festivals, v13)
 					in.WantComma()
 				}
 				in.Delim(']')
@@ -885,11 +928,11 @@ func easyjsonD2b7633eEncode20262PinPalsGatewayDtoFestival6(out *jwriter.Writer, 
 			out.RawString("null")
 		} else {
 			out.RawByte('[')
-			for v11, v12 := range in.Festivals {
-				if v11 > 0 {
+			for v14, v15 := range in.Festivals {
+				if v14 > 0 {
 					out.RawByte(',')
 				}
-				(v12).MarshalEasyJSON(out)
+				(v15).MarshalEasyJSON(out)
 			}
 			out.RawByte(']')
 		}
@@ -1184,13 +1227,13 @@ func easyjsonD2b7633eDecode20262PinPalsGatewayDtoFestival9(in *jlexer.Lexer, out
 					out.Leaderboard = (out.Leaderboard)[:0]
 				}
 				for !in.IsDelim(']') {
-					var v13 Rank
+					var v16 Rank
 					if in.IsNull() {
 						in.Skip()
 					} else {
-						(v13).UnmarshalEasyJSON(in)
+						(v16).UnmarshalEasyJSON(in)
 					}
-					out.Leaderboard = append(out.Leaderboard, v13)
+					out.Leaderboard = append(out.Leaderboard, v16)
 					in.WantComma()
 				}
 				in.Delim(']')
@@ -1244,11 +1287,11 @@ func easyjsonD2b7633eEncode20262PinPalsGatewayDtoFestival9(out *jwriter.Writer, 
 			out.RawString("null")
 		} else {
 			out.RawByte('[')
-			for v14, v15 := range in.Leaderboard {
-				if v14 > 0 {
+			for v17, v18 := range in.Leaderboard {
+				if v17 > 0 {
 					out.RawByte(',')
 				}
-				(v15).MarshalEasyJSON(out)
+				(v18).MarshalEasyJSON(out)
 			}
 			out.RawByte(']')
 		}
@@ -1411,13 +1454,13 @@ func easyjsonD2b7633eDecode20262PinPalsGatewayDtoFestival11(in *jlexer.Lexer, ou
 					out.Leaderboard = (out.Leaderboard)[:0]
 				}
 				for !in.IsDelim(']') {
-					var v16 Rank
+					var v19 Rank
 					if in.IsNull() {
 						in.Skip()
 					} else {
-						(v16).UnmarshalEasyJSON(in)
+						(v19).UnmarshalEasyJSON(in)
 					}
-					out.Leaderboard = append(out.Leaderboard, v16)
+					out.Leaderboard = append(out.Leaderboard, v19)
 					in.WantComma()
 				}
 				in.Delim(']')
@@ -1447,11 +1490,11 @@ func easyjsonD2b7633eEncode20262PinPalsGatewayDtoFestival11(out *jwriter.Writer,
 			out.RawString("null")
 		} else {
 			out.RawByte('[')
-			for v17, v18 := range in.Leaderboard {
-				if v17 > 0 {
+			for v20, v21 := range in.Leaderboard {
+				if v20 > 0 {
 					out.RawByte(',')
 				}
-				(v18).MarshalEasyJSON(out)
+				(v21).MarshalEasyJSON(out)
 			}
 			out.RawByte(']')
 		}

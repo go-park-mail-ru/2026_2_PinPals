@@ -1135,11 +1135,12 @@ func (x *PinFestivalsRequest) GetFestivalId() int32 {
 }
 
 type PinFestivalsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ActiveIds     []int32                `protobuf:"varint,1,rep,packed,name=active_ids,json=activeIds,proto3" json:"active_ids,omitempty"`
-	ClosedIds     []int32                `protobuf:"varint,2,rep,packed,name=closed_ids,json=closedIds,proto3" json:"closed_ids,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ActiveIds       []int32                `protobuf:"varint,1,rep,packed,name=active_ids,json=activeIds,proto3" json:"active_ids,omitempty"`
+	ClosedIds       []int32                `protobuf:"varint,2,rep,packed,name=closed_ids,json=closedIds,proto3" json:"closed_ids,omitempty"`
+	WithdrawableIds []int32                `protobuf:"varint,3,rep,packed,name=withdrawable_ids,json=withdrawableIds,proto3" json:"withdrawable_ids,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PinFestivalsResponse) Reset() {
@@ -1182,6 +1183,13 @@ func (x *PinFestivalsResponse) GetActiveIds() []int32 {
 func (x *PinFestivalsResponse) GetClosedIds() []int32 {
 	if x != nil {
 		return x.ClosedIds
+	}
+	return nil
+}
+
+func (x *PinFestivalsResponse) GetWithdrawableIds() []int32 {
+	if x != nil {
+		return x.WithdrawableIds
 	}
 	return nil
 }
@@ -1274,12 +1282,13 @@ const file_festival_v1_festival_proto_rawDesc = "" +
 	"\x06pin_id\x18\x01 \x01(\x05R\x05pinId\x12$\n" +
 	"\vfestival_id\x18\x02 \x01(\x05H\x00R\n" +
 	"festivalId\x88\x01\x01B\x0e\n" +
-	"\f_festival_id\"T\n" +
+	"\f_festival_id\"\x7f\n" +
 	"\x14PinFestivalsResponse\x12\x1d\n" +
 	"\n" +
 	"active_ids\x18\x01 \x03(\x05R\tactiveIds\x12\x1d\n" +
 	"\n" +
-	"closed_ids\x18\x02 \x03(\x05R\tclosedIds2\xe2\x05\n" +
+	"closed_ids\x18\x02 \x03(\x05R\tclosedIds\x12)\n" +
+	"\x10withdrawable_ids\x18\x03 \x03(\x05R\x0fwithdrawableIds2\xe2\x05\n" +
 	"\x0fFestivalService\x12;\n" +
 	"\x06Create\x12\x1a.festival.v1.CreateRequest\x1a\x15.festival.v1.Festival\x126\n" +
 	"\x05Close\x12\x16.festival.v1.IdRequest\x1a\x15.festival.v1.Festival\x12;\n" +

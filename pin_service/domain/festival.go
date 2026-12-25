@@ -61,8 +61,9 @@ type FestivalPage struct {
 }
 
 type PinFestivals struct {
-	ActiveIDs []int32
-	ClosedIDs []int32
+	ActiveIDs       []int32
+	ClosedIDs       []int32
+	WithdrawableIDs []int32
 }
 
 // ApplyParticipation derives the public quota from the stored submission and result data.

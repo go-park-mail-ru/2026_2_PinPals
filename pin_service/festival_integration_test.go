@@ -89,15 +89,20 @@ INSERT INTO pin(creator_id,image_url,name) SELECT CASE WHEN n<=6 THEN 2 WHEN n=7
 	request(0, "GET", "/admin/festivals", "", 404)
 	request(0, "GET", membership+"?festival_id=0", "", 400)
 	request(0, "GET", "pins/999/festivals", "", 404)
-	require.JSONEq(t, `{"participating":false,"active_ids":[],"closed_ids":[]}`, request(0, "GET", membership, "", 200))
+	require.JSONEq(t, `{"participating":false,"active_ids":[],"closed_ids":[],"withdrawable_ids":[]}`, request(0, "GET", membership, "", 200))
 	request(0, "POST", root+"/pins", `{"pin_id":1}`, 401)
 	request(4, "POST", root+"/pins", `{"pin_id":8}`, 403)
 	request(3, "POST", root+"/pins", `{"pin_id":1}`, 404)
 	request(2, "POST", root+"/pins", `{"pin_id":1}`, 201)
 	request(2, "POST", root+"/pins", `{"pin_id":1}`, 409)
 	request(3, "POST", root+"/pins", `{"pin_id":7}`, 201)
-	require.JSONEq(t, `{"participating":true,"active_ids":[1],"closed_ids":[]}`, request(0, "GET", membership+"?festival_id=1", "", 200))
-	require.JSONEq(t, `{"participating":false,"active_ids":[],"closed_ids":[]}`, request(0, "GET", membership+"?festival_id=2", "", 200))
+	require.JSONEq(t, `{"participating":true,"active_ids":[1],"closed_ids":[],"withdrawable_ids":[]}`, request(0, "GET", membership+"?festival_id=1", "", 200))
+	require.JSONEq(t, `{"participating":false,"active_ids":[],"closed_ids":[],"withdrawable_ids":[]}`, request(0, "GET", membership+"?festival_id=2", "", 200))
+	// withdrawable_ids depends on the viewer: the author and the administrator may withdraw.
+	const active = `{"participating":true,"active_ids":[1],"closed_ids":[],"withdrawable_ids":%s}`
+	require.JSONEq(t, fmt.Sprintf(active, "[1]"), request(2, "GET", membership, "", 200))
+	require.JSONEq(t, fmt.Sprintf(active, "[1]"), request(1, "GET", membership, "", 200))
+	require.JSONEq(t, fmt.Sprintf(active, "[]"), request(3, "GET", membership, "", 200))
 	results := make(chan error, 5)
 	for i := int32(2); i <= 6; i++ {
 		go func() { _, e := repo.Submit(ctx, 1, i, 2); results <- e }()
@@ -126,7 +131,9 @@ INSERT INTO pin(creator_id,image_url,name) SELECT CASE WHEN n<=6 THEN 2 WHEN n=7
 	for range 2 {
 		request(1, "POST", "admin/festivals/1/close", "", 200)
 	}
-	require.JSONEq(t, `{"participating":false,"active_ids":[],"closed_ids":[1]}`, request(0, "GET", membership, "", 200))
+	require.JSONEq(t, `{"participating":false,"active_ids":[],"closed_ids":[1],"withdrawable_ids":[]}`, request(0, "GET", membership, "", 200))
+	require.Contains(t, request(2, "GET", membership, "", 200), `"withdrawable_ids":[]`)
+	require.Contains(t, request(1, "GET", membership, "", 200), `"withdrawable_ids":[]`)
 	request(3, "DELETE", vote, "", 409)
 	request(2, "POST", root+"/pins", `{"pin_id":6}`, 409)
 	require.JSONEq(t, `{"is_admin":false,"wins":1,"coins":25}`, request(2, "GET", "festivals/me", "", 200))

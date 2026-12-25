@@ -186,9 +186,13 @@ func (s *FestivalServer) Remaining(ctx context.Context, q *pb.IdRequest) (*pb.Qu
 }
 
 func (s *FestivalServer) PinFestivals(ctx context.Context, q *pb.PinFestivalsRequest) (*pb.PinFestivalsResponse, error) {
-	v, err := s.Service.PinFestivals(ctx, q.GetPinId(), q.FestivalId)
+	uid, err := grpcmiddleware.UserID(ctx, s.Tokens, true, false)
+	if err != nil {
+		return nil, err
+	}
+	v, err := s.Service.PinFestivals(ctx, q.GetPinId(), q.FestivalId, uid)
 	if err != nil {
 		return nil, festivalError(err)
 	}
-	return &pb.PinFestivalsResponse{ActiveIds: v.ActiveIDs, ClosedIds: v.ClosedIDs}, nil
+	return &pb.PinFestivalsResponse{ActiveIds: v.ActiveIDs, ClosedIds: v.ClosedIDs, WithdrawableIds: v.WithdrawableIDs}, nil
 }

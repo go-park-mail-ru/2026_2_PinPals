@@ -83,7 +83,8 @@ type Details struct {
 }
 
 type PinFestivals struct {
-	Participating bool    `json:"participating"`
-	ActiveIDs     []int32 `json:"active_ids"`
-	ClosedIDs     []int32 `json:"closed_ids"`
+	Participating   bool    `json:"participating"`
+	ActiveIDs       []int32 `json:"active_ids"`
+	ClosedIDs       []int32 `json:"closed_ids"`
+	WithdrawableIDs []int32 `json:"withdrawable_ids"`
 }
